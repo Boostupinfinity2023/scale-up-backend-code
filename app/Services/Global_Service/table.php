@@ -24,6 +24,8 @@ class table
         $joins       = $config['joins'] ?? []; 
         $meta        = $config['meta'] ?? [];
         $customQuery = $config['custom_query'] ?? null;
+        $groupBy = $config['group_by'] ?? [];
+
 
         $query = DB::table($table)->select($select);
 
@@ -192,7 +194,19 @@ class table
                 }
             }
         }
+        
+        
+        // ------------------------------
+            // APPLY GROUP BY
+        // ------------------------------
+        if (!empty($groupBy)) {
+            foreach ((array) $groupBy as $group) {
+                $query->groupBy($group);
+            }
+        }
 
+        
+        
         // ------------------------------
         // APPLY SORTING
         // ------------------------------
@@ -205,10 +219,14 @@ class table
             $query = $customQuery($query);
         }
 
-        // ------------------------------
         // FETCH TOTAL BEFORE PAGINATION
-        // ------------------------------
-        $total = $query->count();
+        if (!empty($groupBy)) {
+            $countQuery = clone $query;
+            $total = $countQuery->get()->count();
+        } else {
+            $total = $query->count();
+        }
+
 
         $data = $query->skip(($page - 1) * $perPage)
                       ->take($perPage)
