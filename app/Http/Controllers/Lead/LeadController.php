@@ -1,0 +1,84 @@
+<?php
+namespace App\Http\Controllers\Lead;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Lead\LeadRequest;
+use Illuminate\Http\Request;
+
+class LeadController extends Controller
+{
+    use \App\Traits\ApiResponse;
+    protected $leadService;
+    public function __construct(\App\Services\Lead\LeadService $leadService)
+    {
+        $this->leadService = $leadService;
+    }
+
+    public function index()
+    {
+        try {
+            $result = $this->leadService->index();
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200,
+                $result['meta'] ?? [],
+                $result['kpi'] ?? []
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+    
+    public function view($leadId = null)
+    {
+        try {
+            $result = $this->leadService->view($leadId);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function create(LeadRequest $request)
+    {
+
+        try {
+            $result = $this->leadService->create($request->validated());
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
+   
+    public function update($leadId = null ,LeadRequest $request)
+    {
+        try {
+            $result = $this->leadService->update($leadId,$request->validated());
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
+
+    
+}

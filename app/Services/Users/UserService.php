@@ -1,0 +1,469 @@
+<?php
+
+namespace App\Services\Users;
+
+use App\Repositories\Users\UserRepository;
+use App\Models\Users\Assigned_shift;
+use Carbon\Carbon;
+use App\Services\Notification as Notify;
+use Illuminate\Support\Facades\DB;
+use App\Repositories\KPI\kpi;
+class UserService
+{
+    protected $repo;
+    protected  $module;
+    public function __construct(UserRepository $repo)
+    {
+        $this->repo = $repo;
+        $this->module =  new Assigned_shift();
+    }
+
+    public function list()
+    {
+        try {
+            $filters = request()->post('filter') ?? [];
+            $view = request()->get('view') ??  null;
+            if($view === 'kpi')
+            {
+                return [
+                    'status' => 'success',
+                    'message' => 'record fetch successfully.',
+                    'data' =>  [],
+                    'meta' =>  [],
+                    'kpi' => (new kpi)->users(),
+                ];
+            }
+            $cleanFilters = [];
+            if (!empty($filters['id'])) {
+                $cleanFilters['users.id'] = $filters['id'];
+            }
+            if (!empty($filters['user_name'])) {
+                $cleanFilters['users.user_name'] = ['like' => $filters['user_name']];
+            }
+            if (!empty($filters['role_name'])) {
+                $cleanFilters['usr_roles.role_name'] = ['like' => $filters['role_name']];
+            }
+            if (!empty($filters['email'])) {
+                $cleanFilters['users.email'] = ['like' => $filters['email']];
+            }
+            if (!empty($filters['device_id'])) {
+                $cleanFilters['users.device_id'] = ['like' => $filters['device_id']];
+            }
+            if (!empty($filters['device_name'])) {
+                $cleanFilters['users.device_name'] = ['like' => $filters['device_name']];
+            }
+            if (!empty($filters['created_at']) && is_array($filters['created_at'])) {
+                $cleanFilters['users.created_at'] = [
+                    'between' => [
+                        $filters['created_at']['from'] ?? null,
+                        $filters['created_at']['to'] ?? null
+                    ]
+                ];
+            }
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'users',
+                'select' => [
+                    "users.id",
+                    "users.user_name",
+                    "users.contact_number",
+                    "users.email",
+                    "users.device_name",
+                    "users.device_id",
+                    "users.role_id",
+                    "users.country",
+                    "users.state",
+                    "users.city",
+                    "users.pin",
+                    "users.address",
+                    "users.status",
+                    "users.created_at",
+                    "usr_roles.role_name"
+                ],
+                'joins' => [
+                        [
+                            'type' => 'left',
+                            'table' => 'usr_roles',
+                            'on' => ['users.role_id', '=', 'usr_roles.id']
+                        ]
+                    ],
+                'filters' => $cleanFilters
+            ]);
+            return [
+                'status' => 'success',
+                'message' => 'record fetch successfully.',
+                'data' => $list['data'] ?? [],
+                'meta' => $list['meta'] ?? []
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function create($data)
+    {
+        return $this->repo->create($data);
+    }
+
+    public function update($id, $data)
+    {
+        return $this->repo->update($id, $data);
+    }
+
+    public function delete($id)
+    {
+        return $this->repo->delete($id);
+    }
+    
+    public function visit_shift($user_id = null, array $data = [])
+    {
+        if(empty($data))
+        {
+            throw new \Exception("request body is empty or not set.");
+        }
+        $insertRecords = [];
+        $insertRequirement = [];
+        $errors = [];
+        DB::beginTransaction();
+    
+        try {
+    
+            foreach ($data as $index => $item) {
+    
+                $from = Carbon::parse($item['followup_date_from']);
+                $to   = Carbon::parse($item['followup_date_to']);
+    
+                $exists = $this->module::where('user_id', $user_id)
+                    ->where('reference_type', $item['reference_type'])
+                    ->where('reference_id', $item['reference_id'])
+                    ->where('status', 1)
+                    ->where(function ($q) use ($from, $to) {
+                        $q->whereBetween('followup_date_from', [$from, $to])
+                          ->orWhereBetween('followup_date_to', [$from, $to])
+                          ->orWhere(function ($q2) use ($from, $to) {
+                              $q2->where('followup_date_from', '<=', $from)
+                                 ->where('followup_date_to', '>=', $to);
+                          });
+                    })
+                    ->exists();
+    
+                if ($exists) {
+                    $errors[] = [
+                        "serial_number" => $index,
+                        "message" => "Visit already running within this date range."
+                    ];
+                    continue;
+                }
+    
+                $insertRecords[] = [
+                    'user_id'            => $user_id,
+                    'reference_type'     => $item['reference_type'],
+                    'reference_id'       => $item['reference_id'],
+                    'priority'           => $item['priority'],
+                    'visit_mode'         => $item['followup_mode'] ?? null,
+                    'followup_date_from' => $item['followup_date_from'],
+                    'followup_date_to'   => $item['followup_date_to'],
+                    'status'             => 1,
+                    'created_by'         => auth()->id(),
+                ];
+                
+                $insertRequirement[] = [
+                    'user_id'            => $user_id,
+                    'reference_type'     => $item['reference_type'],
+                    'reference_id'       => $item['reference_id'],
+                    'requirement'        => $item['requirement'],
+                    'quantity'           => $item['quantity'],
+                    'priority'           => $item['priority'],
+                    'visit_mode'         => $item['followup_mode'] ?? null,
+                    'followup_date_from' => $item['followup_date_from'],
+                    'followup_date_to'   => $item['followup_date_to'],
+                    'status'             => 1,
+                    'created_by'         => auth()->id(),
+                ];
+            }
+    
+            if (!empty($insertRecords)) {
+    
+                $this->module->insert($insertRecords);
+                $insertedIds = $this->module::orderBy('id','desc')
+                    ->take(count($insertRecords))
+                    ->pluck('id')
+                    ->reverse()
+                    ->values()
+                    ->toArray();
+    
+                foreach ($insertRequirement as $i => $shift) {
+                    $insertId = $insertedIds[$i];
+                    if(isset($shift['requirement']) && !empty($shift['requirement']))
+                    {
+                        DB::table('requirement_bucket')->insert([
+                            'requirement'  => $shift['requirement'],
+                            'quantity'     => $shift['quantity'],
+                            'source'       => 'visit',
+                            'source_type'  => 'visit',
+                            'source_id'    => $insertId,
+                            'status'       => 1,
+                            'created_by'   => auth()->id(),
+                            'created_at'   => now(),
+                        ]);
+                    }
+                    // Notification
+                    (new Notify())->create([
+                        'usr_id'          => $shift['user_id'],
+                        'notifiable_type' => "VisitSchedule",
+                        'notifiable_id'   => $shift['reference_id'],
+                        'title'           => "New Visit Assigned",
+                        'message'         => "You have been assigned a visit for reference {$shift['reference_type']} ID {$shift['reference_id']}.",
+                        'priority'        => $shift['priority']
+                    ]);
+                    
+                    (new \App\Services\History)->store([
+                        'explain_text' => "Visit scheduled for {$shift['reference_type']} ID {$shift['reference_id']}",
+                        'reference_to' => "{$shift['reference_type']}|{$shift['reference_id']}",
+                    ]);
+
+                }
+            }
+            DB::commit();
+            return [
+                "success" => true,
+                "message" => "Visit assigned successfully",
+                "error" => $errors
+            ];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+
+    
+    function visit_list()
+    {
+        try {
+            $userId = (int)request()->get("user_id") ?? NULL;
+            $filters = request()->post("filter");
+            $view = request()->get('view') ??  null;
+            if($view === 'kpi')
+            {
+                return [
+                    'status' => 'success',
+                    'message' => 'visit fetch successfully.',
+                    'data' =>  [],
+                    'meta' =>  [],
+                    'kpi' => (new kpi)->visits(),
+                ];
+            }
+            $cleanFilters = array_filter(
+                [
+                    "visit_schedules.id" => $filters["id"] ?? null,
+                    // "visit_schedules.user_id" => $userId ?? null,
+                    "visit_schedules.reference_id" => $filters["source_id"] ?? null,
+                    "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
+                    "visit_schedules.reference_type" => $filters["visit_entries_type"] ?? null,
+                    "visit_schedules.priority" => $filters["priority"] ?? null,
+                    "visit_schedules.followup_date_from" =>
+                        !empty($filters["dateRange"]["from"])
+                            ? [">=" => $filters["dateRange"]["from"]]
+                            : null,
+                    "visit_schedules.followup_date_to" =>
+                        !empty($filters["dateRange"]["to"])
+                            ? ["<=" => $filters["dateRange"]["to"]]
+                            : null,
+                ],
+                function ($value) {
+                    if ($value === null || $value === "") {
+                        return false;
+                    }
+                    if (
+                        is_array($value) &&
+                        isset($value["like"]) &&
+                        empty($value["like"])
+                    ) {
+                        return false;
+                    }
+                    return true;
+                }
+            );
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'visit_schedules',
+                'select' => [
+                    "visit_schedules.*",
+                    "leads.customer_name",
+                    "visit_schedules_status.text_color",
+                    "visit_schedules_status.bg_color",
+                    "users.user_name as assigned_person_name",
+                    "users.email as assigned_person_email",
+                    "visit_schedules_status.status_name as visit_status",
+                    "requirement_bucket.requirement",
+                    "requirement_bucket.quantity",
+                    "requirement_bucket.source_type",
+                    "requirement_bucket.source_id",
+                    "requirement_bucket.status as requirement_status"
+                ],
+                'joins' => [
+                    [
+                        'type' => 'left',
+                        'table' => 'requirement_bucket',
+                        'on' => ['requirement_bucket.source_type', '=', DB::raw("'visit'")],
+                        'additional_on' => [
+                            ['requirement_bucket.source_id', '=', 'visit_schedules.id']
+                        ]
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'visit_schedules_status',
+                        'on' => ['visit_schedules_status.id', '=', "visit_schedules.status"],
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'users',
+                        'on' => ['users.id', '=', "visit_schedules.user_id"],
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'leads',
+                        'on' => ['leads.id', '=', "visit_schedules.reference_id"],
+                        'where' => [
+                            ['visit_schedules.reference_type', '=', 'lead']
+                        ]
+                    ]
+                ],
+                "filters" => $cleanFilters,
+            ]);
+            return [
+                'status' => 'success',
+                'message' => 'record fetch successfully.',
+                'data' => $list['data'] ?? [],
+                'meta' => $list['meta'] ?? []
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+    
+    public function information($user_id = null)
+    {
+        try {
+            $user_id = (int) $user_id;
+            
+            $document = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'usr_additional_information',
+                'select' => [
+                    'usr_additional_information.id',
+                    'usr_additional_information.usr_id',
+                    'usr_additional_information.adhar_card_number',
+                    'usr_additional_information.pan_card_number',
+                    'usr_additional_information.account_number',
+                    'usr_additional_information.driving_license_number',
+            
+                    'adhar_file.file_name as adhar_file_name',
+                    'adhar_file.size as adhar_file_size',
+                    'adhar_file.type as adhar_file_type',
+            
+                    'pan_file.file_name as pan_file_name',
+                    'pan_file.size as pan_file_size',
+                    'pan_file.type as pan_file_type',
+            
+                    'bank_file.file_name as bank_file_name',
+                    'bank_file.size as bank_file_size',
+                    'bank_file.type as bank_file_type',
+            
+                    'dl_file.file_name as dl_file_name',
+                    'dl_file.size as dl_file_size',
+                    'dl_file.type as dl_file_type',
+                ],
+            
+                'joins' => [
+                    [
+                        'type'  => 'left',
+                        'table' => 'usr_document_bucket',
+                        'on'    => ['usr_document_bucket.usr_id', '=', 'usr_additional_information.usr_id']
+                    ],
+                    [
+                        'type'  => 'left',
+                        'table' => 'file_buckets as adhar_file',
+                        'on'    => ['adhar_file.id', '=', 'usr_document_bucket.adharcard']
+                    ],
+                    [
+                        'type'  => 'left',
+                        'table' => 'file_buckets as pan_file',
+                        'on'    => ['pan_file.id', '=', 'usr_document_bucket.pancard']
+                    ],
+                    [
+                        'type'  => 'left',
+                        'table' => 'file_buckets as bank_file',
+                        'on'    => ['bank_file.id', '=', 'usr_document_bucket.bank_passbook']
+                    ],
+                    [
+                        'type'  => 'left',
+                        'table' => 'file_buckets as dl_file',
+                        'on'    => ['dl_file.id', '=', 'usr_document_bucket.driving_license']
+                    ],
+                ],
+                'custom_query' => function ($query) use ($user_id) {
+                    if ($user_id) {
+                        $query->where('usr_additional_information.usr_id', $user_id);
+                    }
+                    return $query;
+                }
+            ]);
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'usr_assigned_company',
+                'select' => [
+                    "usr_assigned_company.cmp_id",
+                    "companies.owner_name" ,
+                    "companies.company_type" ,
+                    "companies.email"],
+                'joins' => [
+                    [
+                        'type' => 'left',
+                        'table' => 'companies',
+                        'on' => ['usr_assigned_company.cmp_id', '=', 'companies.id']
+                    ]
+                ],
+                'custom_query' => function ($query) use ($user_id) {
+                    if ($user_id) {
+                        $query->where('usr_assigned_company.usr_id', $user_id);
+                    }
+                    return $query;
+                }
+            ]);
+            return [
+                'status'  => 'success',
+                'message' => 'Record fetch successfully.',
+                'data'    => ['company' => $list['data'] ?? [] , 'document' => $document['data'][0] ?? []],
+                'meta'    => $list['meta'] ?? []
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+    
+    protected function requirement_bucket_finder($type , $id)
+    {
+        $data = DB::table('requirement_bucket')->where("source_type" , $type)->where("source_id" , $id)->get();
+        return $data ?? [];
+    }
+    
+    public function visit_information($visit_id)
+    {
+        try
+        {
+            $find_information  = 
+             DB::table('visit_schedules')
+             ->select("visit_schedules.*" , "users.user_name as assigned_person_name" , "users.email as assigned_person_email")
+             ->where("visit_schedules.id" , $visit_id)
+             ->leftJoin("users" , "users.id"  , "visit_schedules.user_id")
+             ->first();
+             
+            $find_information->requirement = $this->requirement_bucket_finder("visit" , $visit_id);
+            
+            return [
+                'status'  => 'success',
+                'message' => 'fetch data successfully.',
+                'data'    => $find_information
+                ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+}
