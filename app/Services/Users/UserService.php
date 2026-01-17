@@ -60,34 +60,59 @@ class UserService
                     ]
                 ];
             }
+            
+            $allowedColumns = [
+                'id'             => 'users.id',
+                'user_name'      => 'users.user_name',
+                'contact_number' => 'users.contact_number',
+                'email'          => 'users.email',
+                'device_name'    => 'users.device_name',
+                'device_id'      => 'users.device_id',
+                'role_id'        => 'users.role_id',
+                'country'        => 'users.country',
+                'state'          => 'users.state',
+                'city'           => 'users.city',
+                'pin'            => 'users.pin',
+                'address'        => 'users.address',
+                'status'         => 'users.status',
+                'created_at'     => 'users.created_at',
+                'role_name'      => 'usr_roles.role_name',
+            ];
+
+            $selectColumns = array_values($allowedColumns);
+            
+            $requestedColumns = request()->input('columns');
+
+            if (!empty($requestedColumns) && is_array($requestedColumns)) {
+                $selectColumns = [];
+            
+                foreach ($requestedColumns as $col) {
+                    if (isset($allowedColumns[$col])) {
+                        $selectColumns[] = $allowedColumns[$col];
+                    }
+                }
+            
+                // fallback safety
+                if (empty($selectColumns)) {
+                    $selectColumns = array_values($allowedColumns);
+                }
+            }
+
+            
+            
             $list = (new \App\Services\Global_Service\table())->getTableData([
                 'table' => 'users',
-                'select' => [
-                    "users.id",
-                    "users.user_name",
-                    "users.contact_number",
-                    "users.email",
-                    "users.device_name",
-                    "users.device_id",
-                    "users.role_id",
-                    "users.country",
-                    "users.state",
-                    "users.city",
-                    "users.pin",
-                    "users.address",
-                    "users.status",
-                    "users.created_at",
-                    "usr_roles.role_name"
-                ],
+                'select' => $selectColumns,
                 'joins' => [
-                        [
-                            'type' => 'left',
-                            'table' => 'usr_roles',
-                            'on' => ['users.role_id', '=', 'usr_roles.id']
-                        ]
-                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'usr_roles',
+                        'on' => ['users.role_id', '=', 'usr_roles.id']
+                    ]
+                ],
                 'filters' => $cleanFilters
             ]);
+
             return [
                 'status' => 'success',
                 'message' => 'record fetch successfully.',
