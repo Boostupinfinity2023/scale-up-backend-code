@@ -1,0 +1,54 @@
+<?php
+namespace App\Http\Controllers\v2\Requirement;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use App\Services\Users\Visit_requirement;
+class Requirement extends Controller
+{
+    use \App\Traits\ApiResponse;
+    protected $service;
+    function __construct()
+    {
+        $this->service = new Visit_requirement();
+    }
+    public function add_requirement(Request $request)
+    {
+                  $req = $request->post();
+        $validated = $request->validate(
+            [
+                'source_type'    => 'required|string|max:255',
+                'source_id'      => 'required|integer|min:1',
+                'requirement'    => 'required|string|max:1000',
+                'quantity'       => 'required|numeric|min:1',
+                'quantity_type'  => 'required|string|max:50',
+            ],
+            [
+                'source_type.required'   => 'Source type is required',
+                'source_id.required'     => 'Source ID is required',
+                'source_id.integer'      => 'Source ID must be a valid number',
+                'requirement.required'   => 'Requirement description is required',
+                'quantity.required'      => 'Quantity is required',
+                'quantity.numeric'       => 'Quantity must be a number',
+                'quantity.min'           => 'Quantity must be at least 1',
+                'quantity_type.required' => 'Quantity type is required',
+            ]
+        );
+        try
+        {
+            
+            $response = $this->service->create([
+                'requirement'   => $req['requirement'],
+                'quantity'      => $req['quantity'],
+                'quantity_type' => $req['quantity_type'],
+                'source_type'   => $req['source_type'],
+                'source_id'     => $req['source_id'],
+                'created_by'    => auth()->id(),
+                'status'        => 'open',
+            ]);
+            return $this->successResponse([],$response['message'] ?? "request successfully execute." , 201);
+        }catch(\Exception $e)
+        {
+            throw $e;
+        }
+    }
+}

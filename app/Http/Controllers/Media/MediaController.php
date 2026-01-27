@@ -27,4 +27,17 @@ class MediaController
         return $this->successResponse($result);
     }
 
+    public function getPrivateFile($hash_id)
+    {
+        // Logic to retrieve the private file based on the hash_id
+        $file = $this->mediaClass->getPrivateFileByHashId($hash_id);
+
+        if (!$file) {
+            return $this->errorResponse("File not found", 404);
+        }
+
+        // Return the file as a response
+        return response()->download($file['path'], $file['name']);
+    }
+
 }

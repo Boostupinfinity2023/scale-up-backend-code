@@ -1,0 +1,79 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\JwtMiddleware;
+use App\Http\Controllers\v2\Authentication\Registration;
+use App\Http\Controllers\v2\Authentication\Login;
+use App\Http\Controllers\v2\Authentication\validation;
+use App\Http\Controllers\v2\Lead\LeadController;
+use App\Http\Controllers\v2\Users\UserController;
+use App\Http\Controllers\v2\Users\Lead;
+use App\Http\Controllers\v2\Users\User_Attendance;
+use App\Http\Controllers\v2\Expense\ExpenseController;
+use App\Http\Controllers\v2\Authentication\ForgotPasswordController;
+use App\Http\Controllers\v2\Requirement\Requirement;
+use App\Http\Controllers\v2\Media\MediaController;
+use App\Http\Controllers\v2\Company\CompanyController;
+use App\Http\Controllers\v2\Authentication\ChangePasswordController;
+
+Route::prefix('v2')->group(function () {
+    Route::post('auth/register', [Registration::class, 'registerUser']);
+    Route::post('auth/login', [Login::class, 'loginUser']);
+
+    // Forgot / Reset Password
+    Route::post('auth/forgot-password', [ForgotPasswordController::class, 'forgotPassword']);
+    Route::post('auth/verify-reset-otp', [ForgotPasswordController::class, 'verifyResetOtp']);
+    Route::post('auth/set-new-password', [ForgotPasswordController::class, 'setNewPassword']);
+    Route::post('auth/resend-otp', [ForgotPasswordController::class, 'resendOTP']);
+});
+
+
+Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
+        
+        Route::get('/auth/logout', [validation::class, 'Logout']);
+        Route::post('/auth/change-password', [ChangePasswordController::class, 'changePassword']);        
+
+        Route::get('/profile', [UserController::class, 'profile']);
+        Route::post('/profile', [UserController::class, 'updateProfile']);
+        Route::post('/profile/image', [UserController::class, 'updateProfileImage']);
+  
+
+        Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
+
+        Route::match(['post' , 'get'],'/lead', [LeadController::class, 'index']);
+        Route::post('/lead/create', [LeadController::class, 'create']);
+        Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
+        Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
+
+        Route::post('/users', [UserController::class, 'index']);
+        Route::post('/users/create', [UserController::class, 'create']);
+        Route::put('/users/update/{id}', [UserController::class, 'update']);
+        Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
+
+        Route::post('/users/{userId}/visits' , [UserController::class, 'shift_visit']);
+        Route::match(['get' , 'post'],'/users/visits' , [UserController::class, 'visit_list']);
+        Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
+        Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
+        Route::get('/users/{userId}' , [UserController::class, 'user_information']);
+        Route::post('/visits/create' , [Lead::class, 'create_visits']);
+        Route::put('/visits/update/{id}' , [Lead::class, 'update_shifting_schedule']);
+
+        Route::post('/requirement/add' , [Requirement::class, 'add_requirement']);
+
+
+        Route::post('/users/attendance' , [User_Attendance::class, 'attendance_mark']);
+        Route::get('/users/attendance/status' , [User_Attendance::class, 'attendance_status']);
+        Route::match(['get' , 'post'] , '/users/attendance/list' , [User_Attendance::class, 'index']);
+        Route::match(['get' , 'post'] , '/users/attendance/working_hours' , [User_Attendance::class, 'working_hours']);
+       
+       
+        Route::post('/expense', [ExpenseController::class, 'index']);
+        Route::post('/expense/add', [ExpenseController::class, 'create']);
+        Route::put('/expense/update/{id}', [ExpenseController::class, 'update']);
+        Route::get('/expense/stats', [ExpenseController::class, 'stats']);
+        Route::get('/expense/details/{id}', [ExpenseController::class, 'details']);
+        
+        Route::get('/contact/{type}', [CompanyController::class, 'ListByType']);
+    
+
+    });

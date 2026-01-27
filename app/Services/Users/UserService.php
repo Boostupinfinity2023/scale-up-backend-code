@@ -466,4 +466,78 @@ class UserService
             throw $e;
         }
     }
+
+    public function getProfileWithImage($userId)
+    {
+        try {
+            $user = $this->repo->find($userId);
+            if (!$user) {
+                throw new \Exception('User not found.');
+            }
+
+            $profileImage = DB::table('file_buckets')
+                ->where('ref_table', 'users')
+                ->where('ref_id', $userId)
+                ->value('file_name');
+
+            $profileImageUrl = $profileImage ? route('image', ['folderName' => 'profile_images', 'fileName' => $profileImage]) : null;
+
+            return [
+                'data' => [
+                    'user' => $user,
+                    'profile_image_url' => $profileImageUrl,
+                ],
+                'message' => 'Profile details fetched successfully.',
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function updateProfileImage($userId, $image)
+    {
+      
+     
+        try {
+           
+            $fileName = $image->store('profile_images', 'public');
+            $fileNameOnly = basename($fileName); // Extract only the file name
+
+            DB::table('file_buckets')->updateOrInsert(
+                [
+                    'ref_table' => 'users',
+                    'ref_id' => $userId,
+                    'access_type' => 'public',
+                    'storage_type' => 'public',
+                ],
+                [
+                    'file_name' => $fileNameOnly,
+                    'size' => $image->getSize(),
+                    'type' => $image->getMimeType(),
+                    'updated_at' => now(),
+                ]
+            );
+
+            return [
+                'data' => ['file_name' => $fileNameOnly],
+                'message' => 'Profile image updated successfully.',
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function updateProfile($userId, $data)
+    {
+        try {
+            $user = $this->repo->update($userId, $data);
+
+            return [
+                'data' => $user,
+                'message' => 'Profile updated successfully.',
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 }

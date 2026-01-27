@@ -109,4 +109,18 @@ class MediaService
             throw $e;
         }
     }
+
+    public function getPrivateFileByHashId($hash_id)
+    {
+        $file = \DB::table('file_buckets')->where('hash_id', $hash_id)->first();
+
+        if (!$file) {
+            return null;
+        }
+
+        return [
+            'file_name' => $file->file_name,
+            'path' => storage_path('app/private/' . $file->file_name),
+        ];
+    }
 }

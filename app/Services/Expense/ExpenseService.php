@@ -13,7 +13,7 @@ class ExpenseService
     {
         try {
             $filters = request()->post('filter');
-            
+    
             $view = request()->get('view') ??  null;
             if($view === 'kpi')
             {
@@ -39,6 +39,13 @@ class ExpenseService
                 }
                 return true;
             });
+            
+            $dateRange = $filters['dateRange'] ?? null;
+            if ($dateRange && isset($dateRange['from'], $dateRange['to'])) {
+                $cleanFilters['cmp_expense.created_at'] = [
+                    'between' => [$dateRange['from'], $dateRange['to']]
+                ];
+            }
             
             $lead_table = (new \App\Services\Global_Service\table())->getTableData([
                 'table' => 'cmp_expense',

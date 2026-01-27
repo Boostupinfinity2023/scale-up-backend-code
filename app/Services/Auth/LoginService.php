@@ -10,6 +10,7 @@ class LoginService
 {
     protected $emailAddress;
     protected $password;
+    protected $role_id;
     private $userData;
     private $selectValues = [
         "user_name",
@@ -33,6 +34,7 @@ class LoginService
      */
     public function loginUser(array $data)
     {
+    
         $this->emailAddress = $data['emailAddress'];
         $this->password = $data['password'];
 
@@ -44,8 +46,55 @@ class LoginService
         // Get user data
         $userData = DB::table("users")
             ->select($this->selectValues)
-            ->where('email', $this->emailAddress)
-            ->first();
+            ->where('email', $this->emailAddress);
+        
+        if ($this->role_id !== null) {
+          
+            $userData = $userData->where('role_id', $this->role_id);
+        }
+
+        $userData = $userData->first();
+
+        // Check wrong password attempts
+        $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
+        if (!$this->verifyPassword($userData->password, $userData->id , $userData->user_name)) {
+            throw new Exception('Password does not match.', 403);
+        }
+
+
+        // Check account status
+        $this->checkAccountStatus($userData->status);
+
+        // Store user data for later use
+        $this->userData = $userData;
+
+        // Generate JWT token and return response
+        return $this->generateToken($userData->id, 1296000);
+    }
+
+    public function loginByRole(array $data)
+    {
+    
+        $this->emailAddress = $data['emailAddress'];
+        $this->password = $data['password'];
+
+        // Check if email exists
+        if (!$this->emailExists()) {
+            throw new Exception('Email address not found.', 404);
+        }
+
+        // Get user data
+        $userData = DB::table("users")
+            ->select($this->selectValues)
+            ->where('role_id', 1)
+            ->where('email', $this->emailAddress);
+        
+        if ($this->role_id !== null) {
+          
+            $userData = $userData->where('role_id', $this->role_id);
+        }
+
+        $userData = $userData->first();
 
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
