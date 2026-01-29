@@ -533,12 +533,51 @@ class UserService
                 ->where('ref_id', $userId)
                 ->value('file_name');
 
+            $role = DB::table('usr_roles')
+            ->where('id', $user->role_id)
+            ->first();
+
+          $information = DB::table('usr_additional_information')
+            ->select(
+                'usr_additional_information.id',
+                'usr_additional_information.usr_id',
+                'usr_additional_information.adhar_card_number',
+                'usr_additional_information.pan_card_number',
+                'usr_additional_information.account_number',
+                'usr_additional_information.driving_license_number',
+
+                'adhar_file.hash_id as adhar_file_hash',
+                'pan_file.hash_id as pan_file_hash',
+                'bank_file.hash_id as back_file_hash',
+                'dl_file.hash_id as dl_file_hash',
+              
+            )
+            
+            ->leftJoin('usr_document_bucket', 'usr_document_bucket.usr_id', '=', 'usr_additional_information.usr_id')
+            ->leftJoin('file_buckets as adhar_file', 'adhar_file.id', '=', 'usr_document_bucket.adharcard')
+            ->leftJoin('file_buckets as pan_file', 'pan_file.id', '=', 'usr_document_bucket.pancard')
+            ->leftJoin('file_buckets as bank_file', 'bank_file.id', '=', 'usr_document_bucket.bank_passbook')
+            ->leftJoin('file_buckets as dl_file', 'dl_file.id', '=', 'usr_document_bucket.driving_license')
+            
+                
+            ->where('usr_additional_information.usr_id', $userId)
+            ->first();
+            if ($information) {
+                $information->adhar_file_url =  route('media.private', ['hash_id' => $information->adhar_file_hash]);
+                $information->pan_file_url = route('media.private', ['hash_id' => $information->pan_file_hash]);
+                $information->back_file_url = route('media.private', ['hash_id' => $information->back_file_hash]);
+                $information->dl_file_url = route('media.private', ['hash_id' => $information->dl_file_hash]);
+
+            }
+
             $profileImageUrl = $profileImage ? route('image', ['folderName' => 'profile_images', 'fileName' => $profileImage]) : null;
 
             return [
                 'data' => [
                     'user' => $user,
                     'profile_image_url' => $profileImageUrl,
+                    'role' => $role,
+                    'information' => $information
                 ],
                 'message' => 'Profile details fetched successfully.',
             ];
@@ -583,11 +622,72 @@ class UserService
     public function updateProfile($userId, $data)
     {
         try {
-            $user = $this->repo->update($userId, $data);
+           $user = $this->repo->update($userId, $data);
+
+            $additionalInfo = [];
+            $fields = ['adhar_card_number', 'pan_card_number', 'account_number', 'driving_license_number'];
+
+            foreach ($fields as $field) {
+                if (array_key_exists($field, $data)) {
+                    $additionalInfo[$field] = $data[$field];
+                }
+            }
+
+            if (!empty($additionalInfo)) {
+                DB::table('usr_additional_information')->updateOrInsert(['usr_id' => $userId], $additionalInfo);
+            }
 
             return [
                 'data' => $user,
                 'message' => 'Profile updated successfully.',
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+      public function conpany_list($type)
+    {
+        try {
+          
+            
+            $allowedColumns = [
+                'id'             => 'companies.id',
+                'company_name'      => 'companies.company_name',
+                'owner_name' => 'companies.owner_name',
+                'company_type'      => 'companies.company_type',
+                'email' => 'companies.email',
+                'phone'      => 'companies.phone',
+                'alternate_phone' => 'companies.alternate_phone',
+                'address'      => 'companies.address',
+                'gst_number' => 'companies.gst_number',
+                'city' => 'companies.city',
+                'state' => 'companies.state',
+                'pincode' => 'companies.pincode',
+                'ip_address' => 'companies.ip_address',
+                'created_at' => 'companies.created_at',
+                'updated_at' => 'companies.updated_at',
+               
+            ];
+
+            $selectColumns = array_values($allowedColumns);
+        
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'companies',
+                'select' => $selectColumns,
+                'custom_query' => function ($query) use ($type) {
+                    if ($type) {
+                        $query->where('companies.company_type', $type);
+                    }
+                    return $query;
+                }
+            ]);
+
+            return [
+                'status' => 'success',
+                'message' => 'record fetch successfully.',
+                'data' => $list['data'] ?? [],
+                'meta' => $list['meta'] ?? []
             ];
         } catch (\Exception $e) {
             throw $e;

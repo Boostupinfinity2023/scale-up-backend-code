@@ -33,10 +33,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::get('/auth/logout', [validation::class, 'Logout']);
         Route::post('/auth/change-password', [ChangePasswordController::class, 'changePassword']);        
 
-        Route::get('/profile', [UserController::class, 'profile']);
-        Route::post('/profile', [UserController::class, 'updateProfile']);
-        Route::post('/profile/image', [UserController::class, 'updateProfileImage']);
-  
+      
 
         Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
 
@@ -44,7 +41,14 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::post('/lead/create', [LeadController::class, 'create']);
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
+  
+        Route::get('/profile', [UserController::class, 'profile']);
+        Route::post('/profile', [UserController::class, 'updateProfile']);
+        Route::post('/profile/image', [UserController::class, 'updateProfileImage']);
 
+        Route::get('/company/{type}', [UserController::class, 'conpany_list']);
+
+        Route::get('/users/{userId}' , [UserController::class, 'user_information']);
         Route::post('/users', [UserController::class, 'index']);
         Route::post('/users/create', [UserController::class, 'create']);
         Route::put('/users/update/{id}', [UserController::class, 'update']);
@@ -54,7 +58,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::match(['get' , 'post'],'/users/visits' , [UserController::class, 'visit_list']);
         Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
         Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
-        Route::get('/users/{userId}' , [UserController::class, 'user_information']);
+      
         Route::post('/visits/create' , [Lead::class, 'create_visits']);
         Route::put('/visits/update/{id}' , [Lead::class, 'update_shifting_schedule']);
 

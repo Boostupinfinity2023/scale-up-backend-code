@@ -7,6 +7,7 @@ use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Requests\Users\Assigned_workRequest;
 use App\Http\Requests\Users\visitsRequest;
 use App\Services\Users\UserService;
+use Illuminate\Contracts\Validation\Validator;
 
 use Illuminate\Http\Request;
 
@@ -191,11 +192,9 @@ class UserController extends Controller
         try {
             $user = auth()->user();
             
-            // $user->role = $user->roles()->first();
+         
             $profile = $this->service->getProfileWithImage($user->id);
-            $profile['data']['role']  = \DB::table('usr_roles')
-            ->where('id', $user->role_id)
-            ->first();
+          
             return $this->successResponse(
                 $profile['data'] ?? [],
                 $profile['message'] ?? 'Profile details fetched successfully.',
@@ -233,17 +232,41 @@ class UserController extends Controller
             'email' => 'required|email|unique:users,email,' . auth()->id(),
             'contact_number' => 'nullable|string|max:15',
             'address' => 'nullable|string|max:500',
+
+
+            'adhar_card_number' => 'nullable|numeric|digits:12',
+            'pan_card_number' => 'nullable|string|size:10|regex:/^[A-Z]{5}[0-9]{4}[A-Z]$/',
+            'account_number' => 'nullable|numeric|digits_between:8,20',
+            'driving_license_number' => 'nullable|string|max:20',
+
         ]);
 
         try {
             $user = auth()->user();
-            $result = $this->service->updateProfile($user->id, $request->only(['user_name', 'email', 'contact_number', 'address']));
+            $result = $this->service->updateProfile($user->id, $request->only(['user_name', 'email', 'contact_number', 'address', 'adhar_card_number', 'pan_card_number', 'driving_license_number', 'account_number']));
 
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'Profile updated successfully.',
                 200
             );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+      public function conpany_list($type, Request $req)
+    {
+        try {
+            $users = $this->service->conpany_list($type);
+            return $this->successResponse(
+                $users['data'] ?? [],
+                $users['message'] ?? 'No data found',
+                200,
+                $users['meta'] ?? [],
+                $users['kpi'] ?? []
+            );
+
         } catch (\Exception $e) {
             throw $e;
         }
