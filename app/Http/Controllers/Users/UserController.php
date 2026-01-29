@@ -6,7 +6,9 @@ use App\Http\Requests\Users\CreateUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Requests\Users\Assigned_workRequest;
 use App\Http\Requests\Users\visitsRequest;
+use App\Http\Requests\Users\DocumentReuploadRequest;
 use App\Services\Users\UserService;
+use App\Services\Users\DocumentService;
 
 use Illuminate\Http\Request;
 
@@ -14,10 +16,12 @@ class UserController extends Controller
 {
     use \App\Traits\ApiResponse;
     protected $service;
-
-    public function __construct(UserService $service)
+    protected $documentService;
+    
+    public function __construct(UserService $service, DocumentService $documentService)
     {
         $this->service = $service;
+        $this->documentService = $documentService;
     }
 
     public function index(Request $req)
@@ -74,6 +78,38 @@ class UserController extends Controller
            throw $e;
         }
     }
+    
+    
+    public function reupload(DocumentReuploadRequest $request)
+    {
+         try {
+            
+            $userId = $request->input('user_id');
+            $documentType = $request->input('document_type');
+            $file = $request->file('file');
+            
+            $result = $this->documentService->reuploadDocument(
+                $userId,
+                $documentType,
+                $file,
+                $request->ip()
+            );
+            
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? "Document uploaded successfully",
+                201
+            );
+            
+             
+         }catch (\Exception $e) {
+           throw $e;
+        }
+        
+        
+    }
+    
+    
 
     public function delete($id)
     {

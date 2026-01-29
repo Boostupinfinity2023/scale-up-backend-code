@@ -8,6 +8,7 @@ use App\Http\Requests\Users\Assigned_workRequest;
 use App\Services\Users\Visit_Schedule;
 
 use App\Http\Requests\Users\LeadVisitRequest;
+use App\Http\Requests\Users\UpdateVisitScheduleRequest;
 
 class Lead extends Controller
 {
@@ -19,15 +20,25 @@ class Lead extends Controller
         $this->service = $service;
     }
     
-    public function update_shifting_schedule($visit_id  , LeadVisitRequest $request)
+    public function update_shifting_schedule(UpdateVisitScheduleRequest $request, int $id)
     {
         try
         {
-            $data = $request->validated();
-            $updateService = $this->service->update($visit_id , $data);
+           $visit = $this->service->update($id,
+               $request->only([
+                    'purpose',
+                    'location',
+                    'followup_date_from',
+                    'followup_date_to',
+                    'time',
+                    'priority',
+                    'user_id',
+                ])
+            );
+            
             return $this->successResponse(
-                [],
-                $updateService['message'] ?? "request successfully execute.",
+                $visit['data'],
+                $visit['message'] ?? "request successfully execute.",
                 201
             );
         }catch(\Exception $e)
