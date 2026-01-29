@@ -2,6 +2,7 @@
 namespace App\Http\Requests\Users;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use App\Traits\ApiResponse;
@@ -17,20 +18,32 @@ class UpdateUserRequest extends FormRequest
 
     public function rules()
     {
+        
+        $userId = $this->route('id');
+        
         return [
-            'user_name'       => 'sometimes|string|max:255',
-            'contact_number'  => 'sometimes|numeric|digits_between:8,15',
-            'email'           => 'sometimes|email',
-            'device_name'     => 'sometimes|string',
-            'device_id'       => 'sometimes|string',
-            'password'        => 'sometimes|min:6',
-            'country'         => 'sometimes|string',
-            'state'           => 'sometimes|string',
-            'role_id'           => 'sometimes|string',
-            'city'            => 'sometimes|string',
-            'pin'             => 'sometimes|numeric|digits_between:4,10',
-            'address'         => 'sometimes|string|max:500',
-            'status'         => 'sometimes|string|min:2|max:10',
+            'user_name' => 'sometimes|string|max:255',
+            'contact_number' => 'sometimes|string|max:15',
+            'email' => [
+                'sometimes',
+                'email',
+                'max:255',
+                // Rule::unique('users', 'email')->ignore($userId)
+            ],
+            'role_id' => 'sometimes|integer|exists:usr_roles,id',
+            'country' => 'sometimes|string|max:100',
+            'state' => 'sometimes|string|max:100',
+            'city' => 'sometimes|string|max:100',
+            'pin' => 'sometimes|string|max:10',
+            'address' => 'sometimes|string|max:500',
+            'adhar_card_number' => 'sometimes|string|max:12',
+            'pan_card_number' => 'sometimes|string|max:10',
+            'account_number' => 'sometimes|string|max:20',
+            'driving_license_number' => 'sometimes|string|max:20',
+            'company_ids' => 'sometimes|array',
+            'company_ids.*' => 'integer|exists:companies,id',
+            'device_name' => 'sometimes|string|max:255',
+            'device_id' => 'sometimes|string|max:255',
         ];
     }
 

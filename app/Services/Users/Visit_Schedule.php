@@ -15,59 +15,21 @@ class Visit_Schedule
         $this->module = new Visit_Schedule_module();
     }
 
-    public function update($visit_id, array $data = [])
+    public function update(int $id, array $data)
     {
-        DB::beginTransaction();
-    
-        try {
-            $record = $this->module->findOrFail($visit_id);
-            $oldData = $record->toArray();
-    
-            $visitFields = collect($data)->except(['requirement'])->toArray();
-    
-            $changes = [];
-            foreach ($visitFields as $key => $newValue) {
-                if (array_key_exists($key, $oldData) && $oldData[$key] != $newValue) {
-                    $changes[$key] = [
-                        'old' => $oldData[$key],
-                        'new' => $newValue
-                    ];
-                }
-            }
-    
-            if (!empty($visitFields)) {
-                $record->update($visitFields);
-            }
-    
-            if (!empty($changes)) {
-                $message = "Updated visit schedule: " . collect($changes)->map(
-                    fn ($v, $k) => ucfirst($k) . " ({$v['old']} → {$v['new']})"
-                )->implode(', ');
-    
-                (new \App\Services\History)->store([
-                    'explain_text' => $message,
-                    'reference_to' => "visit_schedule|{$visit_id}"
-                ]);
-            }
-    
-            if (array_key_exists('requirement', $data)) {
-                foreach ($data['requirement'] as $req) {
-                   $reqChanges = (new \App\Services\Users\Visit_requirement())->update($req['id'] ?? null, $req);
-                }
-            }
-    
-            DB::commit();
-    
-            return [
-                'status' => 'success',
-                'message' => 'Record updated successfully.',
-                'changed_fields' => $changes ?? []
+      
+        $visit = $this->module::findOrFail($id);
+        // Update only allowed fields
+        $visit->update(array_filter($data, function ($v) {
+            return $v !== null;
+        }));
+
+        
+        return[
+            'status'=>true,
+            'message'=> 'Visit schedule updated successfully',
+            'data'=>$visit
             ];
-    
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
     }
 
     
@@ -119,5 +81,130 @@ class Visit_Schedule
         
     }
     
+    public function getPagination()
+    {
+        $limit  = request()->get('limit', 10);
+        $page   = request()->get('page', 1);
+        $offset = ($page - 1) * $limit;
+
+        return compact('limit', 'page', 'offset');
+    }
     
+    public function fetchVisits($referenceType, $referenceId, $limit, $offset)
+    {
+        $baseQuery = DB::table('visit_schedules as vs')
+            ->where('vs.reference_type', $referenceType)
+            ->where('vs.reference_id', $referenceId);
+        $total = (clone $baseQuery)->count();
+        $records = (clone $baseQuery)
+            ->leftJoin('users as u', 'u.id', '=', 'vs.user_id')
+            ->leftJoin('visit_schedules_status as visit_status', 'vs.status', '=', 'visit_status.id')
+            
+            ->leftJoin('leads as l', function ($join) {
+                $join->on('l.id', '=', 'vs.reference_id')
+                     ->where('vs.reference_type', 'lead');
+            })
+            ->leftJoin('companies as c', function ($join) {
+                $join->on('c.id', '=', 'vs.reference_id')
+                     ->where('vs.reference_type', 'company');
+            })
+            ->select(
+                'vs.*',
+                'u.user_name as assigned_person_name',
+                'u.email as assigned_person_email',
+                'visit_status.status_name as visit_status',
+                DB::raw("
+                    CASE
+                        WHEN vs.reference_type = 'company' THEN c.owner_name
+                        WHEN vs.reference_type = 'lead' THEN l.customer_name
+                        ELSE NULL
+                    END as customer_name
+                "),
+                DB::raw('(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb
+                    WHERE rb.source_type = "visit"
+                      AND rb.source_id = vs.id
+                ) as total_requirement')
+            )
+            ->orderBy('vs.created_at', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+        return compact('records', 'total');
+    }
+
+    public function fetchRequirements($referenceType, $referenceId, $limit = 10, $offset=0)
+    {
+        $baseQuery = DB::table('requirement_bucket as rb')
+            ->leftJoin('users as u', 'u.id', '=', 'rb.created_by')
+            ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'rb.source_id')
+            ->where(function ($q) use ($referenceType, $referenceId) {
+    
+                // Direct (lead / company / deal)
+                $q->where(function ($q1) use ($referenceType, $referenceId) {
+                    $q1->where('rb.source_type', $referenceType)
+                       ->where('rb.source_id', $referenceId);
+                })
+    
+                // Visit based
+                ->orWhere(function ($q2) use ($referenceType, $referenceId) {
+                    $q2->where('rb.source_type', 'visit')
+                       ->where('vs.reference_type', $referenceType)
+                       ->where('vs.reference_id', $referenceId);
+                });
+            });
+    
+        $total = (clone $baseQuery)->count();
+    
+        $records = (clone $baseQuery)
+            ->select(
+                'rb.*',
+                'u.user_name as created_by_name',
+                'u.email as created_by_email'
+            )
+            ->orderBy('rb.created_at', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+    
+        return compact('records', 'total');
+    }
+    
+    public function fetchActivities($leadId, $visitIds = [], $requirementIds = [], $limit, $offset)
+    {
+        $baseQuery = DB::table('history_buckets')
+            ->where(function ($query) use ($leadId, $visitIds, $requirementIds) {
+    
+                $query->where(function ($q) use ($leadId) {
+                    $q->where('reference_to', 'leads')
+                      ->where('reference_id', $leadId);
+                });
+    
+                if (!empty($visitIds)) {
+                    $query->orWhere(function ($q) use ($visitIds) {
+                        $q->where('reference_to', 'visit_schedule')
+                          ->whereIn('reference_id', $visitIds);
+                    });
+                }
+    
+                if (!empty($requirementIds)) {
+                    $query->orWhere(function ($q) use ($requirementIds) {
+                        $q->where('reference_to', 'requirement_bucket')
+                          ->whereIn('reference_id', $requirementIds);
+                    });
+                }
+            });
+    
+        $total = (clone $baseQuery)->count();
+    
+        $records = (clone $baseQuery)
+            ->orderBy('created_at', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+    
+        return compact('records', 'total');
+    }
+
 }

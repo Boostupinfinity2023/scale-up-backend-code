@@ -33,6 +33,7 @@ class LeadRequest extends FormRequest
             'requirement' => 'required|string|min:2|max:500',
             'address' => 'required|string|min:2|max:500',
             'quantity' => 'required|string|min:1|max:300',
+            'assign_to' => 'required|min:1',
             'email' => $isUpdate ? 'sometimes|email|max:255' : 'required|email|max:255',
             'landmark_sector_locality' => 'required|string|min:2|max:255',
             'region' => 'required|string|min:2|max:255',

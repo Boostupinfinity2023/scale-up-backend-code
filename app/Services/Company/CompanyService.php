@@ -5,7 +5,7 @@ use App\Models\company\companyModule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Exception;
-
+use App\Services\Users\Visit_Schedule;
 class CompanyService
 {
     /**
@@ -172,130 +172,97 @@ class CompanyService
         ];
     }
     
-    public function company_details($company_id = null)
+    public function company_details($company_id)
     {
-        try {
+        $view = request()->get('view', 'all');
     
-            $limit  = request()->get('limit', 10);
-            $page   = request()->get('page', 1);
-            $offset = ($page - 1) * $limit;
+        $visitService = new Visit_Schedule();
+        $pagination = $visitService->getPagination();
+        extract($pagination);
     
-            /* ================= COMPANY ================= */
-            $company = DB::table('companies')
-                ->where('id', $company_id)
-                ->first();
+        $responseData = [];
     
-            /* ================= VISITS ================= */
-            $visitBaseQuery = DB::table('visit_schedules as vs')
-                ->where('vs.reference_type', 'company')
-                ->where('vs.reference_id', $company_id);
+        /* ================= COMPANY ================= */
+        $responseData['company'] = DB::table('companies')
+            ->where('id', $company_id)
+            ->first();
     
-            $totalVisits = $visitBaseQuery->count();
+        /* ================= VISITS ================= */
+        if ($view === 'all' || $view === 'visits') {
     
-            $visits = DB::table('visit_schedules as vs')
-                ->leftJoin('users as u', 'u.id', '=', 'vs.user_id')
-                ->leftJoin('visit_schedules_status as visit_status', 'vs.status', '=', 'visit_status.id')
-                ->where('vs.reference_type', 'company')
-                ->where('vs.reference_id', $company_id)
-                ->select(
-                    'vs.*',
-                    'visit_status.status_name as visit_status',
-                    'u.user_name as assigned_person_name',
-                    'u.email as assigned_person_email',
-                    DB::raw('(
-                        SELECT COUNT(*)
-                        FROM requirement_bucket rb
-                        WHERE rb.source_type = "visit"
-                          AND rb.source_id = vs.id
-                    ) as total_requirement')
-                )
-                ->orderBy('vs.created_at', 'desc')
-                ->offset($offset)
-                ->limit($limit)
-                ->get();
+            $visits = $visitService->fetchVisits(
+                'company',
+                $company_id,
+                $limit,
+                $offset
+            );
     
-            /* ================= REQUIREMENTS ================= */
-            $requirementBaseQuery = DB::table('requirement_bucket as rb')
-                ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'rb.source_id')
-                ->where(function ($q) use ($company_id) {
-    
-                    // Direct company requirements
-                    $q->where(function ($q1) use ($company_id) {
-                        $q1->where('rb.source_type', 'company')
-                           ->where('rb.source_id', $company_id);
-                    })
-    
-                    // Visit based requirements
-                    ->orWhere(function ($q2) use ($company_id) {
-                        $q2->where('rb.source_type', 'visit')
-                           ->where('vs.reference_type', 'company')
-                           ->where('vs.reference_id', $company_id);
-                    });
-                });
-    
-            $totalRequirements = $requirementBaseQuery->count();
-    
-            $requirements = DB::table('requirement_bucket as rb')
-                ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'rb.source_id')
-                ->leftJoin('users as u', 'u.id', '=', 'rb.created_by')
-                ->where(function ($q) use ($company_id) {
-    
-                    // Direct company requirements
-                    $q->where(function ($q1) use ($company_id) {
-                        $q1->where('rb.source_type', 'company')
-                           ->where('rb.source_id', $company_id);
-                    })
-    
-                    // Visit based requirements
-                    ->orWhere(function ($q2) use ($company_id) {
-                        $q2->where('rb.source_type', 'visit')
-                           ->where('vs.reference_type', 'company')
-                           ->where('vs.reference_id', $company_id);
-                    });
-                })
-                ->select(
-                    'rb.*',
-                    'u.user_name as created_by_name',
-                    'u.email as created_by_email'
-                )
-                ->orderBy('rb.created_at', 'desc')
-                ->offset($offset)
-                ->limit($limit)
-                ->get();
-    
-            /* ================= RESPONSE ================= */
-            return [
-                'success' => true,
-                'message' => 'Company fetched successfully.',
-                'data' => [
-                    'company' => $company,
-    
-                    'visits' => [
-                        'records' => $visits,
-                        'meta' => [
-                            'total' => $totalVisits,
-                            'page' => $page,
-                            'limit' => $limit,
-                            'has_more' => ($offset + $limit) < $totalVisits
-                        ]
-                    ],
-    
-                    'requirements' => [
-                        'records' => $requirements,
-                        'meta' => [
-                            'total' => $totalRequirements,
-                            'page' => $page,
-                            'limit' => $limit,
-                            'has_more' => ($offset + $limit) < $totalRequirements
-                        ]
-                    ]
-                ]
+            $responseData['visits'] = [
+                'records' => $visits['records'],
+                'meta' => [
+                    'total' => $visits['total'],
+                    'page' => $page,
+                    'limit' => $limit,
+                    'has_more' => ($offset + $limit) < $visits['total'],
+                ],
             ];
-    
-        } catch (\Exception $e) {
-            throw $e;
         }
+    
+        /* ================= REQUIREMENTS ================= */
+        if ($view === 'all' || $view === 'requirements') {
+    
+            $requirements = $visitService->fetchRequirements(
+                'company',
+                $company_id,
+                $limit,
+                $offset
+            );
+    
+            $responseData['requirements'] = [
+                'records' => $requirements['records'],
+                'meta' => [
+                    'total' => $requirements['total'],
+                    'page' => $page,
+                    'limit' => $limit,
+                    'has_more' => ($offset + $limit) < $requirements['total'],
+                ],
+            ];
+        }
+    
+        /* ================= ACTIVITIES (OPTIONAL) ================= */
+        if ($view === 'all' || $view === 'activities') {
+    
+            $visitIds = isset($responseData['visits'])
+                ? collect($responseData['visits']['records'])->pluck('id')->toArray()
+                : [];
+    
+            $requirementIds = isset($responseData['requirements'])
+                ? collect($responseData['requirements']['records'])->pluck('id')->toArray()
+                : [];
+    
+            $activities = $visitService->fetchActivities(
+                $company_id,          // reference id
+                $visitIds,
+                $requirementIds,
+                $limit,
+                $offset
+            );
+    
+            $responseData['activities'] = [
+                'records' => $activities['records'],
+                'meta' => [
+                    'total' => $activities['total'],
+                    'page' => $page,
+                    'limit' => $limit,
+                    'has_more' => ($offset + $limit) < $activities['total'],
+                ],
+            ];
+        }
+    
+        return [
+            'success' => true,
+            'message' => 'Company data fetched successfully.',
+            'data' => $responseData,
+        ];
     }
-
-
 }

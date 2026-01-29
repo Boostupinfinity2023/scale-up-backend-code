@@ -8,6 +8,8 @@ use Carbon\Carbon;
 use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
 use App\Repositories\KPI\kpi;
+
+use App\Services\Users\Visit_Schedule;
 class UserService
 {
     protected $repo;
@@ -76,8 +78,17 @@ class UserService
                 'address'        => 'users.address',
                 'status'         => 'users.status',
                 'created_at'     => 'users.created_at',
-                'role_name'      => 'usr_roles.role_name',
+            
+                'role_name' => DB::raw('MAX(usr_roles.role_name) as role_name'),
+                'adhar_card_number' => DB::raw('MAX(usr_additional_information.adhar_card_number) as adhar_card_number'),
+                'pan_card_number' => DB::raw('MAX(usr_additional_information.pan_card_number) as pan_card_number'),
+                'account_number' => DB::raw('MAX(usr_additional_information.account_number) as account_number'),
+                'driving_license_number' => DB::raw('MAX(usr_additional_information.driving_license_number) as driving_license_number'),
+                'company_ids' => DB::raw('GROUP_CONCAT(DISTINCT usr_assigned_company.cmp_id) as company_ids'),
             ];
+
+
+
 
             $selectColumns = array_values($allowedColumns);
             
@@ -108,9 +119,20 @@ class UserService
                         'type' => 'left',
                         'table' => 'usr_roles',
                         'on' => ['users.role_id', '=', 'usr_roles.id']
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'usr_additional_information',
+                        'on' => ['users.id', '=', 'usr_additional_information.usr_id']
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'usr_assigned_company',
+                        'on' => ['users.id', '=', 'usr_assigned_company.usr_id']
                     ]
                 ],
-                'filters' => $cleanFilters
+                'filters' => $cleanFilters,
+                'group_by' => ['users.id']
             ]);
 
             return [
@@ -311,6 +333,7 @@ class UserService
                     'table' => 'visit_schedules',
                     'select' => [
                         'visit_schedules.id',
+                        'visit_schedules.purpose',
                         'visit_schedules.location',
                         'visit_schedules.reference_id',
                         'visit_schedules.reference_type',
@@ -320,6 +343,7 @@ class UserService
                         'visit_schedules.priority',
                         'visit_schedules.followup_date_from',
                         'visit_schedules.followup_date_to',
+                        'visit_schedules.time',
                         'visit_schedules.created_at',
         
                         DB::raw("
@@ -493,23 +517,53 @@ class UserService
     
     protected function requirement_bucket_finder($type , $id)
     {
-        $data = DB::table('requirement_bucket')->where("source_type" , $type)->where("source_id" , $id)->get();
+        $data = DB::table('requirement_bucket')
+        ->select(["requirement_bucket.*",  "user.user_name" , "user.email"])
+        ->where("source_type" , $type)
+        ->leftJoin('users as user', 'user.id', '=', 'requirement_bucket.created_by')
+        ->where("source_id" , $id)->get();
         return $data ?? [];
     }
-    
+   
     public function visit_information($visit_id)
     {
         try
         {
-            $find_information  = 
-             DB::table('visit_schedules')
-             ->select("visit_schedules.*" , "users.user_name as assigned_person_name" , "users.email as assigned_person_email")
-             ->where("visit_schedules.id" , $visit_id)
-             ->leftJoin("users" , "users.id"  , "visit_schedules.user_id")
+            $visitService = new Visit_Schedule();
+            $baseQuery = DB::table('visit_schedules as vs')->where("vs.id" , $visit_id);
+            $find_information = (clone $baseQuery)
+                ->leftJoin('users as u', 'u.id', '=', 'vs.user_id')
+                ->leftJoin('visit_schedules_status as visit_status', 'vs.status', '=', 'visit_status.id')
+                
+                ->leftJoin('leads as l', function ($join) {
+                    $join->on('l.id', '=', 'vs.reference_id')
+                         ->where('vs.reference_type', 'lead');
+                })
+                ->leftJoin('companies as c', function ($join) {
+                    $join->on('c.id', '=', 'vs.reference_id')
+                         ->where('vs.reference_type', 'company');
+                })
+                ->select(
+                    'vs.*',
+                    'u.user_name as assigned_person_name',
+                    'u.email as assigned_person_email',
+                    'visit_status.status_name as visit_status',
+                    DB::raw("
+                        CASE
+                            WHEN vs.reference_type = 'company' THEN c.owner_name
+                            WHEN vs.reference_type = 'lead' THEN l.customer_name
+                            ELSE NULL
+                        END as customer_name
+                    "),
+                    DB::raw('(
+                        SELECT COUNT(*)
+                        FROM requirement_bucket rb
+                        WHERE rb.source_type = "visit"
+                          AND rb.source_id = vs.id
+                    ) as total_requirement')
+                )
              ->first();
-             
-            $find_information->requirement = $this->requirement_bucket_finder("visit" , $visit_id);
-            
+            $find_information->requirement = $visitService->fetchRequirements("visit" , $visit_id , 50)['records'] ?? [];
             return [
                 'status'  => 'success',
                 'message' => 'fetch data successfully.',

@@ -3,6 +3,8 @@
 namespace App\Repositories\Users;
 use Illuminate\Support\Facades\DB;
 use App\Models\Users\User;
+use App\Models\Users\UserAdditionalInformation;
+use App\Models\Users\UserAssignedCompany;
 use App\Services\Media\MediaService;
 use App\Models\Users\UserDocumentBucket;
 class UserRepository
@@ -93,17 +95,152 @@ class UserRepository
         return User::findOrFail($id);
     }
 
-    public function update($id, $data)
+
+    /**
+     * Update user and related information
+     *
+     * @param int $userId
+     * @param array $data
+     * @return User
+     */
+
+
+    public function update(int $userId, array $data)
     {
-        $user = User::findOrFail($id);
-        if(isset($data['password']) && $data['password']){
-            $data['password'] = password_hash($data['password'], PASSWORD_DEFAULT);
-        } else {
-            unset($data['password']);
-        }
-        $data['last_modification_ip'] = request()->ip();
-        return $user->update($data);
+        return DB::transaction(function () use ($userId, $data) {
+            $user = User::findOrFail($userId);
+
+            // Update main user table
+            $userFields = [
+                'user_name',
+                'contact_number',
+                'email',
+                'role_id',
+                'country',
+                'state',
+                'city',
+                'pin',
+                'address',
+                'device_name',
+                'device_id'
+            ];
+
+            $userData = array_intersect_key($data, array_flip($userFields));
+            
+            if (!empty($userData)) {
+                $userData['last_modification_ip'] = request()->ip();
+                $user->update($userData);
+            }
+
+            // Update additional information
+            $this->updateAdditionalInformation($userId, $data);
+
+            // Update assigned companies
+            if (isset($data['company_ids'])) {
+                $this->syncCompanies($userId, $data['company_ids']);
+            }
+
+            return $user->fresh(['additionalInformation', 'assignedCompanies']);
+        });
     }
+
+    
+    protected function updateAdditionalInformation(int $userId, array $data): void
+    {
+        $additionalFields = [
+            'adhar_card_number',
+            'pan_card_number',
+            'account_number',
+            'driving_license_number'
+        ];
+
+        $additionalData = array_intersect_key($data, array_flip($additionalFields));
+
+        if (!empty($additionalData)) {
+            UserAdditionalInformation::updateOrCreate(
+                ['usr_id' => $userId],
+                $additionalData
+            );
+        }
+    }
+    
+    protected function syncCompanies(int $userId, array $companyIds): void
+    {
+        // Get existing assigned companies with their IDs
+        $existingCompanies = UserAssignedCompany::where('usr_id', $userId)
+            ->get();
+        
+        $existingCompanyIds = $existingCompanies->pluck('cmp_id')->toArray();
+
+        // Find companies to add (new ones not in existing)
+        $companiesToAdd = array_diff($companyIds, $existingCompanyIds);
+        
+        // Find companies to remove (existing but not in new list)
+        $companiesToRemove = array_diff($existingCompanyIds, $companyIds);
+
+        if (!empty($companiesToAdd) && !empty($companiesToRemove)) {
+            // Convert to arrays with numeric indexes
+            $companiesToAdd = array_values($companiesToAdd);
+            $companiesToRemove = array_values($companiesToRemove);
+            
+            // Get records to update (those that will be replaced)
+            $recordsToUpdate = UserAssignedCompany::where('usr_id', $userId)
+                ->whereIn('cmp_id', $companiesToRemove)
+                ->get();
+
+            // Replace existing companies with new ones
+            $replaceCount = min(count($companiesToAdd), count($companiesToRemove));
+            
+            for ($i = 0; $i < $replaceCount; $i++) {
+                $recordsToUpdate[$i]->update([
+                    'cmp_id' => $companiesToAdd[$i],
+                    'updated_at' => now()
+                ]);
+            }
+
+            // If there are more companies to remove than to add
+            if (count($companiesToRemove) > count($companiesToAdd)) {
+                $remainingToRemove = array_slice($companiesToRemove, $replaceCount);
+                UserAssignedCompany::where('usr_id', $userId)
+                    ->whereIn('cmp_id', $remainingToRemove)
+                    ->delete();
+            }
+
+            // If there are more companies to add than to remove
+            if (count($companiesToAdd) > count($companiesToRemove)) {
+                $remainingToAdd = array_slice($companiesToAdd, $replaceCount);
+                $insertData = [];
+                foreach ($remainingToAdd as $companyId) {
+                    $insertData[] = [
+                        'usr_id' => $userId,
+                        'cmp_id' => $companyId,
+                        'created_at' => now(),
+                        'updated_at' => now()
+                    ];
+                }
+                UserAssignedCompany::insert($insertData);
+            }
+        } elseif (!empty($companiesToAdd)) {
+            // Only new companies to add
+            $insertData = [];
+            foreach ($companiesToAdd as $companyId) {
+                $insertData[] = [
+                    'usr_id' => $userId,
+                    'cmp_id' => $companyId,
+                    'created_at' => now(),
+                    'updated_at' => now()
+                ];
+            }
+            UserAssignedCompany::insert($insertData);
+        } elseif (!empty($companiesToRemove)) {
+            // Only companies to remove
+            UserAssignedCompany::where('usr_id', $userId)
+                ->whereIn('cmp_id', $companiesToRemove)
+                ->delete();
+        }
+    }
+    
+    
 
 
     public function delete($id)

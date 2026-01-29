@@ -12,5 +12,5 @@ Route::prefix('v1')
         Route::post('/users/create', [UserController::class, 'create']);
         Route::put('/users/update/{id}', [UserController::class, 'update']);
         Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
-        
+        Route::post('/documents/reupload', [UserController::class, 'reupload']);
 });
