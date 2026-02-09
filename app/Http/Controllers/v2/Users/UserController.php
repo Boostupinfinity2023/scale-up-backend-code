@@ -120,11 +120,11 @@ class UserController extends Controller
         }
     }
     
-    function visit_list()
+    function visits()
     {
         try
         {
-            $shift_visit = $this->service->visit_list();
+            $shift_visit = $this->service->visits();
             return $this->successResponse(
                 $shift_visit['data'] ?? [],
                 $shift_visit['message'] ?? "visit shift record successfully fetch",
@@ -229,7 +229,7 @@ class UserController extends Controller
     {
         $request->validate([
             'user_name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email,' . auth()->id(),
+            'email' => 'required|email',
             'contact_number' => 'nullable|string|max:15',
             'address' => 'nullable|string|max:500',
 

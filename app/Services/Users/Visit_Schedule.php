@@ -80,6 +80,53 @@ class Visit_Schedule
         }
         
     }
+
+     public function createAgentVisit(array $data){
+        DB::beginTransaction();
+
+        try {
+            $visit = $this->module::create([
+                'user_id'             =>  auth()->id(),
+                'reference_type'      => $data['reference_type'],
+                'reference_id'        => $data['reference_id'],
+                'visit_mode'          => $data['visit_mode'],
+                'purpose'             => $data['purpose'],
+                'location'            => $data['location'] ?? null,
+                'followup_date_from'  => $data['followup_date_from'],
+                'followup_date_to'    => $data['followup_date_to'],
+                'time'                => $data['time'],
+                'status'              => $data['status'],
+                'priority'            => $data['priority'],
+                'created_by'          => auth()->id(),
+            ]);
+
+            if (!empty($data['requirement']) && is_array($data['requirement'])) {
+                foreach ($data['requirement'] as $req) {
+                    Visit_requirement::create([
+                        'requirement'   => $req['requirement'],
+                        'quantity'      => $req['quantity'],
+                        'quantity_type' => $req['quantity_type'],
+                        'source_type'   => $req['source_type'],
+                        'source_id'     => $visit->id,
+                        'created_by'    => auth()->id(),
+                        'status'        => 'open',
+                    ]);
+                }
+            }
+            DB::commit();
+
+            return [
+                'status'  => 'success',
+                'message' => 'Visit successfully added.',
+                'visit_id'=> $visit->id
+            ];
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+        
+    }
     
     public function getPagination()
     {

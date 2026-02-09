@@ -88,6 +88,74 @@ class LeadService
             throw $e;
         }
     }
+
+     public function lead_list()
+    {
+        $status = request()->get("status");
+   
+        $filters = request()->post("filter");
+        $view = request()->get('view') ??  null;
+            if($view === 'kpi')
+            {
+                return [
+                    'status' => 'success',
+                    'message' => 'lead fetch successfully.',
+                    'data' =>  [],
+                    'meta' =>  [],
+                    'kpi' => (new kpi)->leads(),
+                ];
+            }
+            
+            $cleanFilters = array_filter([
+                'leads.id' => $filters['leadId'] ?? null,
+                'leads.customer_name' => $filters['customerName'] ?? null,
+                'leads.phone_number' => $filters['phoneNumber'] ?? null,
+                'leads.email' => $filters['email'] ?? null,
+                'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']) ? [ "between" => [  $filters['dateRange']['from'], $filters['dateRange']['to']], ] : null,
+            ], function($value) {
+                if ($value === null || $value === '') {
+                    return false;
+                }
+                if (is_array($value) && isset($value['like']) && empty($value['like'])) {
+                    return false;
+                }
+                return true;
+            });
+
+        try {
+            $lead_table = (new \App\Services\Global_Service\table())->getTableData(
+                [
+                    "table" => "leads",
+                    "select" => ["leads.*" , "users.user_name as responsive_person_name" ,  "users.email as responsive_person_email"],
+                    'joins' => [
+                        [
+                            'type' => 'left',
+                            'table' => 'users',
+                            'on' => ['leads.agent_id', '=', 'users.id']
+                        ]
+                    ],
+                    "filters" => $cleanFilters,
+                    'custom_query' => function ($query) use ($status, $filters) {
+                    if ($status !== "all" && !is_null($status)) {
+                        $query->where('leads.lead_status', $status);
+                    }
+                    if (empty($filters['agent_id'])) {
+                        $query->where('leads.agent_id', auth()->id());
+                    }
+                    return $query;
+                }
+                ]
+            );
+            return [
+                "status" => "success",
+                "message" => "Lead record fetch successfully.",
+                "data" => $lead_table["data"] ?? [],
+                "meta" => $lead_table["meta"] ?? [],
+            ];
+        } catch (Exception $e) {
+            throw $e;
+        }
+    }
     
     public function view($leadId)
     {
@@ -188,6 +256,21 @@ class LeadService
         }
     }
 
+    public function createByAgent($data)
+    {
+        try {
+            $data['agent_id'] = auth()->id();
+            $lead = LeadModules::create($data);
+            return [
+                "success" => true,
+                "message" => "Lead has been created successfully.",
+                "data" => $lead,
+            ];
+        } catch (Exception $e) {
+            throw $e;
+        }
+    }
+
     public function update($leadId, array $data = [])
     {
         DB::beginTransaction();
@@ -208,6 +291,20 @@ class LeadService
                 "message" => $e->getMessage(),
                 "error" => $e->getMessage(),
             ];
+        }
+    }
+
+    public function updateStatus($leadId, $status)
+    {
+        try {
+            LeadModules::where("id", $leadId)->update(['lead_status' => $status]);
+            return [
+                "status" => "success",
+                "message" => "Lead status updated successfully.",
+                "data" => [],
+            ];
+        } catch (\Exception $e) {
+            throw $e;
         }
     }
 }

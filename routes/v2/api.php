@@ -37,9 +37,10 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
 
         Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
 
-        Route::match(['post' , 'get'],'/lead', [LeadController::class, 'index']);
+        Route::post('/lead', [LeadController::class, 'index']);
         Route::post('/lead/create', [LeadController::class, 'create']);
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
+        Route::put('/lead/update-status/{lead_id}', [LeadController::class, 'updateStatus']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
   
         Route::get('/profile', [UserController::class, 'profile']);
@@ -55,11 +56,14 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
 
         Route::post('/users/{userId}/visits' , [UserController::class, 'shift_visit']);
-        Route::match(['get' , 'post'],'/users/visits' , [UserController::class, 'visit_list']);
+        Route::post('/visits' , [UserController::class, 'visits']);
         Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
         Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
       
         Route::post('/visits/create' , [Lead::class, 'create_visits']);
+        Route::get('/visits/contact/{type}' , [Lead::class, 'contact_type']);
+        Route::get('/visitstatus' , [Lead::class, 'visitstatus']);
+
         Route::put('/visits/update/{id}' , [Lead::class, 'update_shifting_schedule']);
 
         Route::post('/requirement/add' , [Requirement::class, 'add_requirement']);

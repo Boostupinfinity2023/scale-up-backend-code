@@ -8,6 +8,8 @@ use App\Http\Requests\Users\Assigned_workRequest;
 use App\Services\Users\Visit_Schedule;
 
 use App\Http\Requests\Users\LeadVisitRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class Lead extends Controller
 {
@@ -35,6 +37,8 @@ class Lead extends Controller
             throw $e;
         }
     }
+
+
     
     
     public function create_visits(LeadVisitRequest $request)
@@ -55,7 +59,7 @@ class Lead extends Controller
             $result = [];
     
             foreach ($validated as $visitData) {
-                $result[] = $this->service->createVisit($visitData);
+                $result[] = $this->service->createAgentVisit($visitData);
             }
     
             return $this->successResponse(
@@ -69,6 +73,46 @@ class Lead extends Controller
         }
     }
 
+      public function contact_type($type, Request $request)
+    {
+          try {
+            $data = DB::table('companies')->select('id', 'owner_name')->where('company_type', $type)->get();
+            $result = [];   
+
+            $result['data'] =$data ?? [];
+            $result['message'] =  'Stats fetch successfully';
+
+          
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+             throw $e;
+        }
+    }
+    
+       public function visitstatus(Request $request)
+    {
+    
+          try {
+            $data = DB::table('visit_schedules_status')->select('id', 'status_name')->get();
+            $result = [];   
+
+            $result['data'] =$data ?? [];
+            $result['message'] =  'Stats fetch successfully';
+
+          
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+             throw $e;
+        }
+    }
     
     
 }

@@ -15,8 +15,9 @@ class LeadController extends Controller
 
     public function index()
     {
+     
         try {
-            $result = $this->leadService->index();
+            $result = $this->leadService->lead_list();
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
@@ -47,7 +48,7 @@ class LeadController extends Controller
     {
 
         try {
-            $result = $this->leadService->create($request->validated());
+            $result = $this->leadService->createByAgent($request->validated());
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
@@ -80,5 +81,26 @@ class LeadController extends Controller
         }
     }
 
+    public function updateStatus($leadId, Request $request)
+    {
+        $request->validate([
+            'lead_status' => 'required|string'
+        ]);
+
+        try {
+            $result = $this->leadService->updateStatus($leadId, $request->lead_status);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'Lead status updated successfully.',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
     
 }
