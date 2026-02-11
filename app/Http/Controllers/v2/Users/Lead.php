@@ -114,5 +114,45 @@ class Lead extends Controller
         }
     }
     
+        public function lead_stats(Request $request)
+        {
+
+            try {
+                $userId = auth()->id();
+                // Pending leads: status 'new'
+                $pendingLeads = DB::table('leads')
+                    ->where('agent_id', $userId)
+                    ->where('lead_status', 'new')
+                    ->count();
+
+                // Complete leads: status 'won'
+                $completeLeads = DB::table('leads')
+                    ->where('agent_id', $userId)
+                    ->where('lead_status', 'won')
+                    ->count();
+
+                // Total leads: both
+                $totalLeads = DB::table('leads')
+                    ->where('agent_id', $userId)
+                    ->whereIn('lead_status', ['new', 'won'])
+                    ->count();
+
+                $result = [
+                    'pending_leads' => $pendingLeads,
+                    'complete_leads' => $completeLeads,
+                    'total_leads' => $totalLeads,
+                ];
+                $message = 'Stats fetch successfully';
+
+                return $this->successResponse(
+                    $result,
+                    $message,
+                    200
+                );
+            } catch (\Exception $e) {
+                throw $e;
+            }
+        }
+    
     
 }

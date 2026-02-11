@@ -10,6 +10,7 @@ use App\Services\Users\UserService;
 use Illuminate\Contracts\Validation\Validator;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class UserController extends Controller
 {
@@ -270,5 +271,83 @@ class UserController extends Controller
         } catch (\Exception $e) {
             throw $e;
         }
+    }
+
+        public function visit_stats(Request $request)
+        {
+
+            try {
+                $userId = auth()->id();
+                // Define status IDs for pending and completed (update as per your DB values)
+                $pendingStatusId = 2; // Example: 1 = Pending
+                $completedStatusId = 5; // Example: 2 = Completed
+
+                // Pending visits
+                $pendingVisits = DB::table('visit_schedules')
+                    ->where('user_id', $userId)
+                    ->where('status', $pendingStatusId)
+                    ->count();
+
+                // Completed visits
+                $completedVisits = DB::table('visit_schedules')
+                    ->where('user_id', $userId)
+                    ->where('status', $completedStatusId)
+                    ->count();
+
+                // Total visits (pending + completed)
+                $totalVisits = DB::table('visit_schedules')
+                    ->where('user_id', $userId)
+                    ->whereIn('status', [$pendingStatusId, $completedStatusId])
+                    ->count();
+
+                $result = [
+                    'pending_visits' => $pendingVisits,
+                    'completed_visits' => $completedVisits,
+                    'total_visits' => $totalVisits,
+                ];
+                $message = 'Stats fetch successfully';
+
+                return $this->successResponse(
+                    $result,
+                    $message,
+                    200
+                );
+            } catch (\Exception $e) {
+                throw $e;
+            }
+        }
+         /**
+     * Attendance stats for logged-in user by month/year
+     * @param Request $request (expects 'month' and 'year' params)
+     * @return JSON response with present/absent stats
+     */
+    public function attendance_stats(Request $request)
+    {
+        $userId = auth()->id();
+        $month = $request->input('month');
+        $year = $request->input('year');
+      
+        $daysInMonth = cal_days_in_month(CAL_GREGORIAN, $month, $year);
+        $presentDays = [];
+        $absentDays = [];
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
+            $weekday = date('w', strtotime($date));
+            if ($weekday == 0) continue; // skip Sunday
+            $attendance = \DB::table('attendance_sheet')
+                ->where('usr_id', $userId)
+                ->whereDate('clockIn', $date)
+                ->first();
+            if ($attendance) {
+                $presentDays[] = $date;
+            } else {
+                $absentDays[] = $date;
+            }
+        }
+        $result = [
+            'present_count' => count($presentDays),
+            'absent_count' => count($absentDays),
+        ];
+        return $this->successResponse($result, 'Attendance stats fetched successfully', 200);
     }
 }
