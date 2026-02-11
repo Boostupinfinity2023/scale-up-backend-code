@@ -20,6 +20,7 @@ class LoginService
         "device_name",
         "device_id",
         "password",
+        'role_id',
         "last_modification_ip",
         "status",
         "attempted_wrong_passwords"
@@ -49,16 +50,19 @@ class LoginService
             ->where('email', $this->emailAddress);
         
         if ($this->role_id !== null) {
-          
             $userData = $userData->where('role_id', $this->role_id);
         }
 
         $userData = $userData->first();
-
+        
+        if($userData->role_id !== 9)
+        {
+            throw new Exception('Access restricted: Only authorized Super Admin can access this application.', 403);
+        }
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
         if (!$this->verifyPassword($userData->password, $userData->id , $userData->user_name)) {
-            throw new Exception('Password does not match.', 403);
+            throw new Exception('Password does not match.'.$this->emailAddress, 403);
         }
 
 
@@ -86,16 +90,18 @@ class LoginService
         // Get user data
         $userData = DB::table("users")
             ->select($this->selectValues)
-            ->where('role_id', 1)
             ->where('email', $this->emailAddress);
         
         if ($this->role_id !== null) {
           
             $userData = $userData->where('role_id', $this->role_id);
         }
-
+        
         $userData = $userData->first();
-
+        if($userData->role_id !== 1)
+        {
+          throw new Exception('Access restricted: Only authorized Sales Agents can access this application.', 403);
+        }
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
         if (!$this->verifyPassword($userData->password, $userData->id , $userData->user_name)) {
