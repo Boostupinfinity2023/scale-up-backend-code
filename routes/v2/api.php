@@ -60,6 +60,10 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
         Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
       
+        Route::get('/lead/stats', [Lead::class, 'lead_stats']);
+        Route::get('/visit/stats' , [UserController::class, 'visit_stats']);
+        Route::post('/attendance/stats' , [UserController::class, 'attendance_stats']);
+
         Route::post('/visits/create' , [Lead::class, 'create_visits']);
         Route::get('/visits/contact/{type}' , [Lead::class, 'contact_type']);
         Route::get('/visitstatus' , [Lead::class, 'visitstatus']);
