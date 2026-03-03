@@ -15,6 +15,7 @@ use App\Http\Controllers\v2\Requirement\Requirement;
 use App\Http\Controllers\v2\Media\MediaController;
 use App\Http\Controllers\v2\Company\CompanyController;
 use App\Http\Controllers\v2\Authentication\ChangePasswordController;
+use App\Http\Controllers\LocationController;
 
 Route::prefix('v2')->group(function () {
     Route::post('auth/register', [Registration::class, 'registerUser']);
@@ -29,38 +30,38 @@ Route::prefix('v2')->group(function () {
 
 
 Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
-        
-        Route::get('/auth/logout', [validation::class, 'Logout']);
-        Route::post('/auth/change-password', [ChangePasswordController::class, 'changePassword']);        
 
-      
+    Route::get('/auth/logout', [validation::class, 'Logout']);
+    Route::post('/auth/change-password', [ChangePasswordController::class, 'changePassword']);
 
-        Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
 
-        Route::post('/lead', [LeadController::class, 'index']);
-        Route::post('/lead/create', [LeadController::class, 'create']);
-        Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
-        Route::put('/lead/update-status/{lead_id}', [LeadController::class, 'updateStatus']);
-        Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
-  
-        Route::get('/profile', [UserController::class, 'profile']);
-        Route::post('/profile', [UserController::class, 'updateProfile']);
-        Route::post('/profile/image', [UserController::class, 'updateProfileImage']);
 
-        Route::get('/company/{type}', [UserController::class, 'conpany_list']);
+    Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
+
+    Route::post('/lead', [LeadController::class, 'index']);
+    Route::post('/lead/create', [LeadController::class, 'create']);
+    Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
+    Route::put('/lead/update-status/{lead_id}', [LeadController::class, 'updateStatus']);
+    Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
+
+    Route::get('/profile', [UserController::class, 'profile']);
+    Route::post('/profile', [UserController::class, 'updateProfile']);
+    Route::post('/profile/image', [UserController::class, 'updateProfileImage']);
+
+    Route::get('/company/{type}', [UserController::class, 'conpany_list']);
 
         Route::get('/users/{userId}' , [UserController::class, 'user_information']);
-        Route::post('/users', [UserController::class, 'index']);
-        Route::post('/users/create', [UserController::class, 'create']);
-        Route::put('/users/update/{id}', [UserController::class, 'update']);
-        Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
+    Route::post('/users', [UserController::class, 'index']);
+    Route::post('/users/create', [UserController::class, 'create']);
+    Route::put('/users/update/{id}', [UserController::class, 'update']);
+    Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
 
         Route::post('/users/{userId}/visits' , [UserController::class, 'shift_visit']);
         Route::post('/visits' , [UserController::class, 'visits']);
         Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
         Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
-      
-        Route::get('/lead/stats', [Lead::class, 'lead_stats']);
+
+    Route::get('/lead/stats', [Lead::class, 'lead_stats']);
         Route::get('/visit/stats' , [UserController::class, 'visit_stats']);
         Route::post('/attendance/stats' , [UserController::class, 'attendance_stats']);
 
@@ -77,15 +78,16 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
         Route::get('/users/attendance/status' , [User_Attendance::class, 'attendance_status']);
         Route::match(['get' , 'post'] , '/users/attendance/list' , [User_Attendance::class, 'index']);
         Route::match(['get' , 'post'] , '/users/attendance/working_hours' , [User_Attendance::class, 'working_hours']);
-       
-       
-        Route::post('/expense', [ExpenseController::class, 'index']);
-        Route::post('/expense/add', [ExpenseController::class, 'create']);
-        Route::put('/expense/update/{id}', [ExpenseController::class, 'update']);
-        Route::get('/expense/stats', [ExpenseController::class, 'stats']);
-        Route::get('/expense/details/{id}', [ExpenseController::class, 'details']);
-        
-        Route::get('/contact/{type}', [CompanyController::class, 'ListByType']);
-    
 
-    });
+
+    Route::post('/expense', [ExpenseController::class, 'index']);
+    Route::post('/expense/add', [ExpenseController::class, 'create']);
+    Route::put('/expense/update/{id}', [ExpenseController::class, 'update']);
+    Route::get('/expense/stats', [ExpenseController::class, 'stats']);
+    Route::get('/expense/details/{id}', [ExpenseController::class, 'details']);
+
+    Route::get('/contact/{type}', [CompanyController::class, 'ListByType']);
+
+    Route::post('/update-location', [LocationController::class, 'updateLocation']);
+    Route::get('/all-latest-locations', [LocationController::class, 'allLatestLocations']);
+});

@@ -16,6 +16,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Company\CompanyController;
 use App\Http\Middleware\JwtMiddleware;
 use App\Http\Controllers\Media\MediaController;
+use App\Http\Controllers\LocationController;
+
 /****
  * 
  * User Registration Route starts here
@@ -160,7 +162,9 @@ Route::prefix('v1')
         
         Route::post('/settings/report/generate' , [\App\Http\Controllers\Setting\SettingController::class, 'userReportGenerate']);
         Route::get('/settings/report/progress/{sessionId}', [\App\Http\Controllers\Setting\SettingController::class, 'getReportProgress']);
-        
+           
+        Route::get('/latest-location/{user_id}', [LocationController::class, 'latestLocation']);
+
     });
 
 /****
