@@ -10,6 +10,7 @@ class Visit_Schedule extends Model
     protected $fillable = [
         'user_id',
         'reference_type',
+        'visit_type',
         'reference_id',
         'visit_mode',
         'purpose',

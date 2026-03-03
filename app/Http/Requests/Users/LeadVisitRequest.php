@@ -53,6 +53,7 @@ class LeadVisitRequest extends FormRequest
         return [
             'user_id'            => 'sometimes|integer',
             'reference_type'     => 'sometimes|in:lead,company,task',
+            'followup_type'      => 'sometimes|in:visit,follow up',
             'reference_id'       => 'sometimes|integer',
             'visit_mode'         => 'sometimes|in:online,visit',
             'purpose'            => 'sometimes|string|max:255',
@@ -78,6 +79,7 @@ class LeadVisitRequest extends FormRequest
         return [
             '*.user_id'            => 'required|integer',
             '*.reference_type'     => 'required|in:lead,company,task',
+            '*.followup_type'     =>  'required|in:visit,follow up',
             '*.reference_id'       => 'required|integer',
             '*.visit_mode'         => 'required|in:online,visit',
             '*.purpose'            => 'required|string|max:255',
@@ -123,6 +125,9 @@ class LeadVisitRequest extends FormRequest
 
             '*.reference_type.required'     => 'Reference type is required.',
             '*.reference_type.in'           => 'Reference type must be lead, deal, or task.',
+            
+            '*.followup_type.required'     => 'visit type is required.',
+            '*.followup_type.in'           => 'Type must be visit, follow up.',
 
             '*.reference_id.required'       => 'Reference ID is required.',
             '*.reference_id.integer'        => 'Reference ID must be a number.',

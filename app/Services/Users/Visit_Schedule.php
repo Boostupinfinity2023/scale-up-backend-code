@@ -2,6 +2,7 @@
 
 namespace App\Services\Users;
 use App\Models\Users\Visit_Schedule as Visit_Schedule_module;
+use App\Models\Users\VisitComment;
 use App\Models\Users\Visit_requirement;
 use App\Models\Users\Assigned_shift;
 use Carbon\Carbon;
@@ -35,14 +36,16 @@ class Visit_Schedule
     
     
     public function createVisit(array $data){
+
         DB::beginTransaction();
 
         try {
             $visit = $this->module::create([
                 'user_id'             => $data['user_id'],
                 'reference_type'      => $data['reference_type'],
+                'visit_type'          => $data['followup_type'],
                 'reference_id'        => $data['reference_id'],
-                'visit_mode'          => $data['visit_mode'],
+                'visit_mode'          => $data['visit_mode']  ?? 'visit',
                 'purpose'             => $data['purpose'],
                 'location'            => $data['location'] ?? null,
                 'followup_date_from'  => $data['followup_date_from'],
@@ -80,6 +83,46 @@ class Visit_Schedule
         }
         
     }
+
+
+   public function createComment(array $data, $visit_id)
+    {
+        DB::beginTransaction();
+    
+        try {
+    
+            $comment = VisitComment::create([
+                'visit_id'     => $visit_id,
+                'commented_by' => auth()->id(),
+                'comment'      => $data['comment'],
+            ]);
+    
+            DB::commit();
+    
+            // Fetch newly created comment with user info
+            $result = DB::table('visit_comment as vc')
+                ->join('users as u', 'vc.commented_by', '=', 'u.id')
+                ->where('vc.id', $comment->id)
+                ->select(
+                    'vc.id',
+                    'vc.comment',
+                    'vc.created_at',
+                    'u.id as user_id',
+                    'u.user_name',
+                    'u.email'
+                )
+                ->first();
+    
+            return $result;
+    
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+
+
+
 
      public function createAgentVisit(array $data){
         DB::beginTransaction();

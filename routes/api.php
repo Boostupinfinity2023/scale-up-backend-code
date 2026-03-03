@@ -104,6 +104,8 @@ Route::prefix('v1')
         Route::post('/visits/create' , [\App\Http\Controllers\Users\Lead::class, 'create_visits']);
         Route::put('/visits/update/{id}' , [\App\Http\Controllers\Users\Lead::class, 'update_shifting_schedule']);
         
+        Route::post('/visits/{visit_id}/comments' , [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
+        Route::get('/visit-comments/{visit_id}' , [\App\Http\Controllers\Users\Lead::class, 'Visit_comments']);
         
         Route::post('/requirement/add' , [\App\Http\Controllers\Requirement\Requirement::class, 'add_requirement']);
         /***

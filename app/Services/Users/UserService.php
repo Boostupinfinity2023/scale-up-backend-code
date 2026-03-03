@@ -303,6 +303,7 @@ class UserService
                 [
                     "visit_schedules.id" => $filters["id"] ?? null,
                     "visit_schedules.reference_id" => $filters["source_id"] ?? null,
+                    "visit_schedules.visit_type" => $filters["visit_type"] ?? null,
                     "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
                     "visit_schedules.reference_type" => $filters["visit_entries_type"] ?? null,
                     "visit_schedules.priority" => $filters["priority"] ?? null,
@@ -336,6 +337,7 @@ class UserService
                         'visit_schedules.purpose',
                         'visit_schedules.location',
                         'visit_schedules.reference_id',
+                        'visit_schedules.visit_type',
                         'visit_schedules.reference_type',
                         'visit_schedules.user_id',
                         'visit_schedules.status',
