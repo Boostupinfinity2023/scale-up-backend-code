@@ -123,7 +123,7 @@ class Visit_Schedule
                 'added_by'    => auth()->id(),
             ]);
 
-            if ($data['source_type'] === 'lead' && $data['parent_id'] === null) {
+            if ($data['source_type'] === 'lead' && !isset($data['parent_id'])) {
                 $leadLogService = new LeadLogService();
                 $leadLogService->createLog(
                     $sourceId,
