@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Requests\Users;
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -24,10 +25,12 @@ class VisitCommentRequest extends FormRequest
     public function rules()
     {
         return [
+            'source_type' => 'required|in:lead,visit',
+            'parent_id' => 'nullable|exists:lead_comments,id',
             'comment' => 'required|string',
         ];
     }
-    
+
     /**
      * Handle a failed validation attempt.
      *

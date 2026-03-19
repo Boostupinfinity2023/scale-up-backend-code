@@ -1,24 +1,24 @@
 <?php
 
-    use Illuminate\Foundation\Application;
-    use Illuminate\Foundation\Configuration\Exceptions;
-    use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
 
-    return Application::configure(basePath: dirname(__DIR__))
+return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__.'/../routes/web.php',
+        web: __DIR__ . '/../routes/web.php',
         api: [
-             __DIR__.'/../routes/v2/api.php',
-            __DIR__.'/../routes/api.php',
-            __DIR__.'/../routes/v1/manageUser.php',
-            __DIR__.'/../routes/v1/manageExpense.php',
-            __DIR__.'/../routes/login.php'
+            __DIR__ . '/../routes/v2/api.php',
+            __DIR__ . '/../routes/api.php',
+            __DIR__ . '/../routes/v1/manageUser.php',
+            __DIR__ . '/../routes/v1/manageExpense.php',
+            __DIR__ . '/../routes/login.php',
+            __DIR__ . '/../routes/v1/workplan.php'
         ],
-        commands: __DIR__.'/../routes/console.php',
+        commands: __DIR__ . '/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
-    })
+    ->withMiddleware(function (Middleware $middleware): void {})
     ->withExceptions(function (Illuminate\Foundation\Configuration\Exceptions $exceptions) {
 
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, $request) {
@@ -40,7 +40,7 @@
         });
 
         $exceptions->render(function (Throwable $e, $request) {
-           
+
             $status = method_exists($e, 'getStatusCode')
                 ? $e->getStatusCode()
                 : 500;
@@ -55,4 +55,3 @@
             ], 404);
         });
     })->create();
-

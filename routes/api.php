@@ -39,10 +39,10 @@ Route::prefix('v1/')->group(function () {
 Route::prefix('v1')
     ->middleware(JwtMiddleware::class)
     ->group(function () {
-        
+
         Route::post('/auth/validation', ['App\Http\Controllers\Authentication\validation'::class, 'Loginvalidation']);
         Route::get('/account/logout', ['App\Http\Controllers\Authentication\validation'::class, 'Logout']);
-        
+
         /**
          *
          * Logout routes start
@@ -59,7 +59,7 @@ Route::prefix('v1')
         Route::post('/company/create', [CompanyController::class, 'createCompany']);
         Route::put('/company/update/{company_id}', [CompanyController::class, 'updateCompany']);
         Route::post('/company/export', [CompanyController::class, 'exportCompanyData']);
-        Route::match(['post','get'] , '/company/view/{company_id}', [CompanyController::class, 'index']);
+        Route::match(['post', 'get'], '/company/view/{company_id}', [CompanyController::class, 'index']);
         /**
          * Company Routes ends here 
          ***/
@@ -80,96 +80,95 @@ Route::prefix('v1')
          * 
          **/
 
-        Route::match(['post' , 'get'],'/lead', [LeadController::class, 'index']);
+        Route::match(['post', 'get'], '/lead', [LeadController::class, 'index']);
         Route::post('/lead/create', [LeadController::class, 'create']);
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
-        
-        /**
-        *
-        * Assigned New Shift start
-        * 
-        **/ 
-        
-        Route::post('/users/{userId}/visits' , [\App\Http\Controllers\Users\UserController::class, 'shift_visit']);
-        Route::match(['get' , 'post'],'/users/visits' , [\App\Http\Controllers\Users\UserController::class, 'visit_list']);
-        Route::put('/users/visits/update/{visit_id}' , [\App\Http\Controllers\Users\UserController::class, 'store_visit_activity']);
-        Route::get('/visits/{visit_id}' , [\App\Http\Controllers\Users\UserController::class, 'visit_information']);
-        
-        Route::get('/users/{userId}' , [\App\Http\Controllers\Users\UserController::class, 'user_information']);
-        /**
-        *
-        * Visit status and data update
-        * 
-        **/ 
-        
-        Route::post('/visits/create' , [\App\Http\Controllers\Users\Lead::class, 'create_visits']);
-        Route::put('/visits/update/{id}' , [\App\Http\Controllers\Users\Lead::class, 'update_shifting_schedule']);
-        
-        Route::post('/visits/{visit_id}/comments' , [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
-        Route::get('/visit-comments/{visit_id}' , [\App\Http\Controllers\Users\Lead::class, 'Visit_comments']);
-        
-        Route::post('/requirement/add' , [\App\Http\Controllers\Requirement\Requirement::class, 'add_requirement']);
-        /***
-        *
-        * Assigned New Shift end
-        * 
-        ***/ 
-        
-        /**
-        *
-        * clock in & clockout routes setting start
-        * 
-        **/ 
-        
-        Route::post('/users/attendance' , [\App\Http\Controllers\Users\User_Attendance::class, 'attendance_mark']);
-        Route::get('/users/attendance/status' , [\App\Http\Controllers\Users\User_Attendance::class, 'attendance_status']);
-        Route::match(['get' , 'post'] , '/users/attendance/list' , [\App\Http\Controllers\Users\User_Attendance::class, 'index']);
-        Route::match(['get' , 'post'] , '/users/attendance/working_hours' , [\App\Http\Controllers\Users\User_Attendance::class, 'working_hours']);
-        
-        /**
-        *
-        * clock in & clockout routes setting end 
-        * 
-        **/ 
-        
-        
-        /***
-        * 
-        *  setting  api start 
-        * 
-        ***/ 
-         Route::post('/setting/setrates/insert' , [\App\Http\Controllers\Setting\SettingController::class, 'setRates']);
-         Route::put('/setting/setrates/update' , [\App\Http\Controllers\Setting\SettingController::class, 'updateSetKm']);
-         Route::get('/setting/setrates' , [\App\Http\Controllers\Setting\SettingController::class, 'getchargePerKm']);
-         
-          Route::post('/setting/role/create' , [\App\Http\Controllers\Setting\SettingController::class, 'setRoles']);
-          Route::match(['get' , 'post'] , '/setting/role' , [\App\Http\Controllers\Setting\SettingController::class, 'getRoles']);
-          Route::put('/setting/role/update/{role_id}' , [\App\Http\Controllers\Setting\SettingController::class, 'updateRoles']);
-         
-          Route::match(['post' , 'get'] , '/setting/system-logs' , [\App\Http\Controllers\Setting\SettingController::class, 'getuserLogs']);
-        
-        /***
-        *
-        *  setting api end
-        * 
-        ***/
-        Route::post('/location-ping/send' , [\App\Http\Controllers\Location\LocationController::class, 'locationPingStore']);
-        
-        /**
-        *
-        * Report Create api start
-        * 
-        **/ 
-        
-        Route::post('/settings/report/generate' , [\App\Http\Controllers\Setting\SettingController::class, 'userReportGenerate']);
-        Route::get('/settings/report/progress/{sessionId}', [\App\Http\Controllers\Setting\SettingController::class, 'getReportProgress']);
-           
-        Route::get('/latest-location/{user_id}', [LocationController::class, 'latestLocation']);
+        Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
 
+        /**
+         *
+         * Assigned New Shift start
+         * 
+         **/
+
+        Route::post('/users/{userId}/visits', [\App\Http\Controllers\Users\UserController::class, 'shift_visit']);
+        Route::match(['get', 'post'], '/users/visits', [\App\Http\Controllers\Users\UserController::class, 'visit_list']);
+        Route::put('/users/visits/update/{visit_id}', [\App\Http\Controllers\Users\UserController::class, 'store_visit_activity']);
+        Route::get('/visits/{visit_id}', [\App\Http\Controllers\Users\UserController::class, 'visit_information']);
+
+        Route::get('/users/{userId}', [\App\Http\Controllers\Users\UserController::class, 'user_information']);
+        /**
+         *
+         * Visit status and data update
+         * 
+         **/
+
+        Route::post('/visits/create', [\App\Http\Controllers\Users\Lead::class, 'create_visits']);
+        Route::put('/visits/update/{id}', [\App\Http\Controllers\Users\Lead::class, 'update_shifting_schedule']);
+
+        Route::post('/visits/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
+        Route::get('/visit-comments/{visit_id}', [\App\Http\Controllers\Users\Lead::class, 'Visit_comments']);
+
+        Route::post('/requirement/add', [\App\Http\Controllers\Requirement\Requirement::class, 'add_requirement']);
+        /***
+         *
+         * Assigned New Shift end
+         * 
+         ***/
+
+        /**
+         *
+         * clock in & clockout routes setting start
+         * 
+         **/
+
+        Route::post('/users/attendance', [\App\Http\Controllers\Users\User_Attendance::class, 'attendance_mark']);
+        Route::get('/users/attendance/status', [\App\Http\Controllers\Users\User_Attendance::class, 'attendance_status']);
+        Route::match(['get', 'post'], '/users/attendance/list', [\App\Http\Controllers\Users\User_Attendance::class, 'index']);
+        Route::match(['get', 'post'], '/users/attendance/working_hours', [\App\Http\Controllers\Users\User_Attendance::class, 'working_hours']);
+
+        /**
+         *
+         * clock in & clockout routes setting end 
+         * 
+         **/
+
+
+        /***
+         * 
+         *  setting  api start 
+         * 
+         ***/
+        Route::post('/setting/setrates/insert', [\App\Http\Controllers\Setting\SettingController::class, 'setRates']);
+        Route::put('/setting/setrates/update', [\App\Http\Controllers\Setting\SettingController::class, 'updateSetKm']);
+        Route::get('/setting/setrates', [\App\Http\Controllers\Setting\SettingController::class, 'getchargePerKm']);
+
+        Route::post('/setting/role/create', [\App\Http\Controllers\Setting\SettingController::class, 'setRoles']);
+        Route::match(['get', 'post'], '/setting/role', [\App\Http\Controllers\Setting\SettingController::class, 'getRoles']);
+        Route::put('/setting/role/update/{role_id}', [\App\Http\Controllers\Setting\SettingController::class, 'updateRoles']);
+
+        Route::match(['post', 'get'], '/setting/system-logs', [\App\Http\Controllers\Setting\SettingController::class, 'getuserLogs']);
+
+        /***
+         *
+         *  setting api end
+         * 
+         ***/
+        Route::post('/location-ping/send', [\App\Http\Controllers\Location\LocationController::class, 'locationPingStore']);
+
+        /**
+         *
+         * Report Create api start
+         * 
+         **/
+
+        Route::post('/settings/report/generate', [\App\Http\Controllers\Setting\SettingController::class, 'userReportGenerate']);
+        Route::get('/settings/report/progress/{sessionId}', [\App\Http\Controllers\Setting\SettingController::class, 'getReportProgress']);
+
+        Route::get('/latest-location/{user_id}', [LocationController::class, 'latestLocation']);
     });
 
 /****
  * Company Routes ends here
  ****/
-

@@ -1,13 +1,16 @@
 <?php
 
 namespace App\Services\Users;
+
 use App\Models\Users\Visit_Schedule as Visit_Schedule_module;
-use App\Models\Users\VisitComment;
+use App\Models\Leads\LeadComment;
 use App\Models\Users\Visit_requirement;
 use App\Models\Users\Assigned_shift;
 use Carbon\Carbon;
 use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
+use App\Services\Lead\LeadLogService;
+
 class Visit_Schedule
 {
     protected  $module;
@@ -18,35 +21,34 @@ class Visit_Schedule
 
     public function update(int $id, array $data)
     {
-      
+
         $visit = $this->module::findOrFail($id);
         // Update only allowed fields
         $visit->update(array_filter($data, function ($v) {
             return $v !== null;
         }));
 
-        
-        return[
-            'status'=>true,
-            'message'=> 'Visit schedule updated successfully',
-            'data'=>$visit
-            ];
+
+        return [
+            'status' => true,
+            'message' => 'Visit schedule updated successfully',
+            'data' => $visit
+        ];
     }
 
-    
-    
-    public function createVisit(array $data){
 
+
+    public function createVisit(array $data, $Visit_requirement = true)
+    {
         DB::beginTransaction();
-
         try {
             $visit = $this->module::create([
                 'user_id'             => $data['user_id'],
                 'reference_type'      => $data['reference_type'],
-                'visit_type'          => $data['followup_type'],
+                'visit_type'          => $data['visit_type'],
                 'reference_id'        => $data['reference_id'],
                 'visit_mode'          => $data['visit_mode']  ?? 'visit',
-                'purpose'             => $data['purpose'],
+                'purpose'             => $data['purpose'] ?? 'Lead Visit',
                 'location'            => $data['location'] ?? null,
                 'followup_date_from'  => $data['followup_date_from'],
                 'followup_date_to'    => $data['followup_date_to'],
@@ -56,14 +58,38 @@ class Visit_Schedule
                 'created_by'          => auth()->id(),
             ]);
 
+            if ($data['reference_type'] === 'lead') {
+                $leadLogService = new LeadLogService();
+                $leadLogService->createLog(
+                    $data['reference_id'],
+                    'visit_created',
+                    $visit->id,
+                    auth()->id()
+                );
+            }
+
+            if (!empty($data['remarks'])) {
+                $this->createComment(
+                    [
+                        'source_type' => 'visit',
+                        'parent_id' => null,
+                        'comment' => $data['remarks'],
+                        'user_id' => auth()->id(),
+                    ],
+                    $visit->id
+                );
+            }
+
+
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([
-                        'requirement'   => $req['requirement'],
+                        'requirement'   => 'TATA Tiscon 550SD',
                         'quantity'      => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
-                        'source_type'   => $req['source_type'],
-                        'source_id'     => $visit->id,
+                        'source_type'   => $req['source_type'] ?? 'visit',
+                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'assign_dealer' => $data['assign_dealer'] ?? null,
                         'created_by'    => auth()->id(),
                         'status'        => 'open',
                     ]);
@@ -74,47 +100,41 @@ class Visit_Schedule
             return [
                 'status'  => 'success',
                 'message' => 'Visit successfully added.',
-                'visit_id'=> $visit->id
+                'visit_id' => $visit->id
             ];
-
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
-        
     }
 
 
-   public function createComment(array $data, $visit_id)
+    public function createComment(array $data, $sourceId)
     {
         DB::beginTransaction();
-    
+
         try {
-    
-            $comment = VisitComment::create([
-                'visit_id'     => $visit_id,
-                'commented_by' => auth()->id(),
-                'comment'      => $data['comment'],
+
+            $comment = LeadComment::create([
+                'source_type' => $data['source_type'], // 'lead' or 'visit'
+                'source_id'   => $sourceId,            // lead_id OR visit_id
+                'parent_id'   => $data['parent_id'] ?? null, // reply support
+                'comment'     => $data['comment'],
+                'added_by'    => auth()->id(),
             ]);
-    
+
+            if ($data['source_type'] === 'lead' && $data['parent_id'] === null) {
+                $leadLogService = new LeadLogService();
+                $leadLogService->createLog(
+                    $sourceId,
+                    'comment_added',
+                    $comment->id,
+                    auth()->id()
+                );
+            }
             DB::commit();
-    
-            // Fetch newly created comment with user info
-            $result = DB::table('visit_comment as vc')
-                ->join('users as u', 'vc.commented_by', '=', 'u.id')
-                ->where('vc.id', $comment->id)
-                ->select(
-                    'vc.id',
-                    'vc.comment',
-                    'vc.created_at',
-                    'u.id as user_id',
-                    'u.user_name',
-                    'u.email'
-                )
-                ->first();
-    
-            return $result;
-    
+
+            return $comment;
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -123,8 +143,8 @@ class Visit_Schedule
 
 
 
-
-     public function createAgentVisit(array $data){
+    public function createAgentVisit(array $data)
+    {
         DB::beginTransaction();
 
         try {
@@ -161,16 +181,14 @@ class Visit_Schedule
             return [
                 'status'  => 'success',
                 'message' => 'Visit successfully added.',
-                'visit_id'=> $visit->id
+                'visit_id' => $visit->id
             ];
-
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
-        
     }
-    
+
     public function getPagination()
     {
         $limit  = request()->get('limit', 10);
@@ -179,7 +197,7 @@ class Visit_Schedule
 
         return compact('limit', 'page', 'offset');
     }
-    
+
     public function fetchVisits($referenceType, $referenceId, $limit, $offset)
     {
         $baseQuery = DB::table('visit_schedules as vs')
@@ -189,14 +207,14 @@ class Visit_Schedule
         $records = (clone $baseQuery)
             ->leftJoin('users as u', 'u.id', '=', 'vs.user_id')
             ->leftJoin('visit_schedules_status as visit_status', 'vs.status', '=', 'visit_status.id')
-            
+
             ->leftJoin('leads as l', function ($join) {
                 $join->on('l.id', '=', 'vs.reference_id')
-                     ->where('vs.reference_type', 'lead');
+                    ->where('vs.reference_type', 'lead');
             })
             ->leftJoin('companies as c', function ($join) {
                 $join->on('c.id', '=', 'vs.reference_id')
-                     ->where('vs.reference_type', 'company');
+                    ->where('vs.reference_type', 'company');
             })
             ->select(
                 'vs.*',
@@ -224,29 +242,29 @@ class Visit_Schedule
         return compact('records', 'total');
     }
 
-    public function fetchRequirements($referenceType, $referenceId, $limit = 10, $offset=0)
+    public function fetchRequirements($referenceType, $referenceId, $limit = 10, $offset = 0)
     {
         $baseQuery = DB::table('requirement_bucket as rb')
             ->leftJoin('users as u', 'u.id', '=', 'rb.created_by')
             ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'rb.source_id')
             ->where(function ($q) use ($referenceType, $referenceId) {
-    
+
                 // Direct (lead / company / deal)
                 $q->where(function ($q1) use ($referenceType, $referenceId) {
                     $q1->where('rb.source_type', $referenceType)
-                       ->where('rb.source_id', $referenceId);
+                        ->where('rb.source_id', $referenceId);
                 })
-    
-                // Visit based
-                ->orWhere(function ($q2) use ($referenceType, $referenceId) {
-                    $q2->where('rb.source_type', 'visit')
-                       ->where('vs.reference_type', $referenceType)
-                       ->where('vs.reference_id', $referenceId);
-                });
+
+                    // Visit based
+                    ->orWhere(function ($q2) use ($referenceType, $referenceId) {
+                        $q2->where('rb.source_type', 'visit')
+                            ->where('vs.reference_type', $referenceType)
+                            ->where('vs.reference_id', $referenceId);
+                    });
             });
-    
+
         $total = (clone $baseQuery)->count();
-    
+
         $records = (clone $baseQuery)
             ->select(
                 'rb.*',
@@ -257,44 +275,43 @@ class Visit_Schedule
             ->offset($offset)
             ->limit($limit)
             ->get();
-    
+
         return compact('records', 'total');
     }
-    
+
     public function fetchActivities($leadId, $visitIds = [], $requirementIds = [], $limit, $offset)
     {
         $baseQuery = DB::table('history_buckets')
             ->where(function ($query) use ($leadId, $visitIds, $requirementIds) {
-    
+
                 $query->where(function ($q) use ($leadId) {
                     $q->where('reference_to', 'leads')
-                      ->where('reference_id', $leadId);
+                        ->where('reference_id', $leadId);
                 });
-    
+
                 if (!empty($visitIds)) {
                     $query->orWhere(function ($q) use ($visitIds) {
                         $q->where('reference_to', 'visit_schedule')
-                          ->whereIn('reference_id', $visitIds);
+                            ->whereIn('reference_id', $visitIds);
                     });
                 }
-    
+
                 if (!empty($requirementIds)) {
                     $query->orWhere(function ($q) use ($requirementIds) {
                         $q->where('reference_to', 'requirement_bucket')
-                          ->whereIn('reference_id', $requirementIds);
+                            ->whereIn('reference_id', $requirementIds);
                     });
                 }
             });
-    
+
         $total = (clone $baseQuery)->count();
-    
+
         $records = (clone $baseQuery)
             ->orderBy('created_at', 'desc')
             ->offset($offset)
             ->limit($limit)
             ->get();
-    
+
         return compact('records', 'total');
     }
-
 }

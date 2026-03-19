@@ -1,6 +1,9 @@
 <?php
+
 namespace App\Http\Controllers\Lead;
+
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Lead\LeadCreateRequest;
 use App\Http\Requests\Lead\LeadRequest;
 use Illuminate\Http\Request;
 
@@ -28,7 +31,7 @@ class LeadController extends Controller
             throw $e;
         }
     }
-    
+
     public function view($leadId = null)
     {
         try {
@@ -43,9 +46,8 @@ class LeadController extends Controller
         }
     }
 
-    public function create(LeadRequest $request)
+    public function create(LeadCreateRequest $request)
     {
-
         try {
             $result = $this->leadService->create($request->validated());
             return $this->successResponse(
@@ -58,14 +60,14 @@ class LeadController extends Controller
             if ($code < 100 || $code > 599) {
                 $code = 500;
             }
-            return $this->errorResponse($e->getMessage(), $code);
+            return $this->errorResponse($e->getMessage(), 500);
         }
     }
-   
-    public function update($leadId = null ,LeadRequest $request)
+
+    public function update($leadId = null, LeadRequest $request)
     {
         try {
-            $result = $this->leadService->update($leadId,$request->validated());
+            $result = $this->leadService->update($leadId, $request->validated());
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
@@ -79,6 +81,4 @@ class LeadController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
-
-    
 }
