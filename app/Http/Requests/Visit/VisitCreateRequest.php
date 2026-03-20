@@ -31,21 +31,40 @@ class VisitCreateRequest extends FormRequest
             // Customer Details
             "user_id" => "required|integer",
             'visit_type' => 'required|string|in:visit,Re-Visit',
-            'reference_type' => 'required|string|in:dealer,architect,mason,lead',
+            'reference_type' => 'required|string|in:Dealer,Architect,Mason,lead',
             'reference_id' => 'required|integer',
             'location' => 'required|string',
-            'assign_dealer' => 'required|integer',
+            'assign_dealer' => [
+                'nullable',
+                'integer',
+                'required_if:reference_type,lead',
+            ],
             'followup_date_from' => 'required|date',
             'followup_date_to' => 'required|date',
             'time' => 'nullable|string',
             'status' => 'required|integer',
             'priority' => 'required|string',
-            'remark' => 'nullable|string',
+            'remarks' => 'nullable|string',
 
-            'requirement' => 'required_if:reference_type,lead|array',
+            'requirement' => [
+                'nullable',
+                'array',
+                'required_if:reference_type,lead',
+            ],
 
-            'requirement.*.quantity' => 'required_if:reference_type,lead|string|max:100',
-            'requirement.*.quantity_type' => 'required_if:reference_type,lead|string|max:50',
+            'requirement.*.quantity' => [
+                'nullable',
+                'string',
+                'max:100',
+                'required_if:reference_type,lead',
+            ],
+
+            'requirement.*.quantity_type' => [
+                'nullable',
+                'string',
+                'max:50',
+                'required_if:reference_type,lead',
+            ],
         ];
     }
     /**

@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Users;
 
 use App\Http\Controllers\Controller;
@@ -17,7 +18,7 @@ class UserController extends Controller
     use \App\Traits\ApiResponse;
     protected $service;
     protected $documentService;
-    
+
     public function __construct(UserService $service, DocumentService $documentService)
     {
         $this->service = $service;
@@ -35,7 +36,6 @@ class UserController extends Controller
                 $users['meta'] ?? [],
                 $users['kpi'] ?? []
             );
-
         } catch (\Exception $e) {
             throw $e;
         }
@@ -47,7 +47,7 @@ class UserController extends Controller
             $user = $this->service->find($id);
             return response()->json($user, 200);
         } catch (\Exception $e) {
-           throw $e;
+            throw $e;
         }
     }
 
@@ -75,41 +75,37 @@ class UserController extends Controller
                 201
             );
         } catch (\Exception $e) {
-           throw $e;
+            throw $e;
         }
     }
-    
-    
+
+
     public function reupload(DocumentReuploadRequest $request)
     {
-         try {
-            
+        try {
+
             $userId = $request->input('user_id');
             $documentType = $request->input('document_type');
             $file = $request->file('file');
-            
+
             $result = $this->documentService->reuploadDocument(
                 $userId,
                 $documentType,
                 $file,
                 $request->ip()
             );
-            
+
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? "Document uploaded successfully",
                 201
             );
-            
-             
-         }catch (\Exception $e) {
-           throw $e;
+        } catch (\Exception $e) {
+            throw $e;
         }
-        
-        
     }
-    
-    
+
+
 
     public function delete($id)
     {
@@ -124,7 +120,7 @@ class UserController extends Controller
     public function uploadDocument(Request $req, $id)
     {
         $req->validate([
-            'document' => 'required|file|max:10240', 
+            'document' => 'required|file|max:10240',
             'document_type' => 'required|string'
         ]);
 
@@ -135,14 +131,13 @@ class UserController extends Controller
                 'data' => $document
             ], 201);
         } catch (\Exception $e) {
-           throw $e;
+            throw $e;
         }
     }
-    
-    public function shift_visit($user_id , Assigned_workRequest $request)
+
+    public function shift_visit($user_id, Assigned_workRequest $request)
     {
-        try
-        {
+        try {
             exit;
             $shift_visit = $this->service->visit_shift($user_id, $request->validated());
             return $this->successResponse(
@@ -150,15 +145,14 @@ class UserController extends Controller
                 $user['message'] ?? "visit shift successfully",
                 201
             );
-        }catch (\Exception $e) {
-           throw $e;
+        } catch (\Exception $e) {
+            throw $e;
         }
     }
-    
+
     function visit_list()
     {
-        try
-        {
+        try {
             $shift_visit = $this->service->visit_list();
             return $this->successResponse(
                 $shift_visit['data'] ?? [],
@@ -167,58 +161,51 @@ class UserController extends Controller
                 isset($shift_visit['meta']) ? $shift_visit['meta'] : [],
                 isset($shift_visit['kpi']) ? $shift_visit['kpi'] : []
             );
-
-        }catch (\Exception $e) {
-           throw $e;
+        } catch (\Exception $e) {
+            throw $e;
         }
     }
-    
-    public function store_visit_activity($visit_id  , visitsRequest $request)
+
+    public function store_visit_activity($visit_id, visitsRequest $request)
     {
-       try
-        {
-            $shift_visit = (new \App\Services\Users\Visit_Schedule())->update($visit_id , $request->validated());
+        try {
+            $shift_visit = (new \App\Services\Users\Visit_Schedule())->update($visit_id, $request->validated());
             return $this->successResponse(
                 $shift_visit['data'] ?? [],
                 $shift_visit['message'] ?? "visit shift record successfully fetch",
                 200,
                 isset($shift_visit['meta']) ? $shift_visit['meta'] : []
             );
-
-        }catch (\Exception $e) {
-           throw $e;
+        } catch (\Exception $e) {
+            throw $e;
         }
     }
-    
+
     public function user_information($user_id)
     {
-        try
-        {
+        try {
             $user_info = $this->service->information($user_id);
             return $this->successResponse(
                 $user_info['data'] ?? [],
                 $user_info['message'] ?? "user data fetch.",
                 200
             );
-
-        }catch (\Exception $e) {
-           throw $e;
+        } catch (\Exception $e) {
+            throw $e;
         }
     }
-    
+
     public function visit_information($visit_id = null)
     {
-        if(empty((int)$visit_id))
-        {
+        if (empty((int)$visit_id)) {
             throw new \Exception("visit id is missing or allow only numbers format");
         }
-        
+
         $shift_visit = $this->service->visit_information($visit_id);
         return $this->successResponse(
             $shift_visit['data'] ?? [],
             $shift_visit['message'] ?? "visit shift record successfully fetch",
             200
         );
-        
     }
 }

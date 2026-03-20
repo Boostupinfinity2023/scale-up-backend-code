@@ -1,11 +1,13 @@
 <?php
 
 namespace App\Services\Company;
+
 use App\Models\company\companyModule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Exception;
 use App\Services\Users\Visit_Schedule;
+
 class CompanyService
 {
     /**
@@ -71,7 +73,7 @@ class CompanyService
                 'companies.owner_name'  => !empty($filters['customerName']) ? ['like' => $filters['customerName']] : null,
                 'companies.phone'  => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
                 'companies.email'  => !empty($filters['email']) ? ['like' => $filters['email']] : null,
-            ], function($value) {
+            ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;
                 }
@@ -84,8 +86,7 @@ class CompanyService
                 'table' => 'companies',
                 'select' => ["companies.*"],
                 'filters' => $cleanFilters
-            ]);
-            ;
+            ]);;
             return [
                 'status' => 'success',
                 'message' => 'Company record fetch successfully.',
@@ -145,7 +146,6 @@ class CompanyService
                     } else {
                         $updated++;
                     }
-
                 } catch (\Exception $e) {
                     $skipped++;
                     \Log::error('Company import failed: ' . $e->getMessage(), [
@@ -171,98 +171,146 @@ class CompanyService
             'message' => 'No file uploaded'
         ];
     }
-    
+
+    public function company_visits($company_id, $company_type, $page = 1, $limit = 10)
+    {
+        $offset = ($page - 1) * $limit;
+
+        $query = DB::table('visit_schedules')
+            ->where('visit_schedules.reference_type', $company_type)
+            ->where('visit_schedules.reference_id', $company_id)
+            ->leftJoin('users as assigned_to', 'assigned_to.id', '=', 'visit_schedules.user_id')
+            ->leftJoin('users as created_by', 'created_by.id', '=', 'visit_schedules.created_by')
+            ->leftJoin('lead_comments', function ($join) {
+                $join->on('lead_comments.source_id', '=', 'visit_schedules.id')
+                    ->whereNull('lead_comments.parent_id')
+                    ->where('lead_comments.source_type', 'visit');
+            })
+            ->select(
+                'visit_schedules.id',
+                'visit_schedules.reference_type',
+                'visit_schedules.visit_type',
+                'visit_schedules.visit_mode',
+                'visit_schedules.location',
+                'visit_schedules.followup_date_from',
+                'visit_schedules.time',
+                'visit_schedules.priority',
+                'lead_comments.id as comment_id',
+                'lead_comments.comment as comment',
+                'assigned_to.user_name as assigned_person_name',
+                'assigned_to.email as assigned_to_email',
+                'created_by.user_name as created_by_name',
+                'created_by.email as created_by_email'
+            );
+
+        $total = (clone $query)->count();
+
+        $records = $query
+            ->orderBy('visit_schedules.id', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        return [
+            'records' => $records,
+            'meta' => [
+                'total' => $total,
+                'active_page' => (int)$page,
+                'limit' => (int)$limit,
+                'pages' => ceil($total / $limit)
+            ],
+        ];
+    }
+
+
     public function company_details($company_id)
     {
-        $view = request()->get('view', 'all');
-    
-        $visitService = new Visit_Schedule();
-        $pagination = $visitService->getPagination();
-        extract($pagination);
-    
+        $page  = request()->get('page', 1);
+        $limit = request()->get('limit', 10);
+
         $responseData = [];
-    
-        /* ================= COMPANY ================= */
-        $responseData['company'] = DB::table('companies')
+
+        // Fetch company
+        $companydata = DB::table('companies')
             ->where('id', $company_id)
             ->first();
-    
-        /* ================= VISITS ================= */
-        if ($view === 'all' || $view === 'visits') {
-    
-            $visits = $visitService->fetchVisits(
-                'company',
-                $company_id,
-                $limit,
-                $offset
-            );
-    
-            $responseData['visits'] = [
-                'records' => $visits['records'],
-                'meta' => [
-                    'total' => $visits['total'],
-                    'page' => $page,
-                    'limit' => $limit,
-                    'has_more' => ($offset + $limit) < $visits['total'],
-                ],
+
+        if (!$companydata) {
+            return [
+                'success' => false,
+                'message' => 'Company not found',
+                'data' => []
             ];
         }
-    
-        /* ================= REQUIREMENTS ================= */
-        if ($view === 'all' || $view === 'requirements') {
-    
-            $requirements = $visitService->fetchRequirements(
-                'company',
-                $company_id,
-                $limit,
-                $offset
-            );
-    
-            $responseData['requirements'] = [
-                'records' => $requirements['records'],
-                'meta' => [
-                    'total' => $requirements['total'],
-                    'page' => $page,
-                    'limit' => $limit,
-                    'has_more' => ($offset + $limit) < $requirements['total'],
-                ],
-            ];
-        }
-    
-        /* ================= ACTIVITIES (OPTIONAL) ================= */
-        if ($view === 'all' || $view === 'activities') {
-    
-            $visitIds = isset($responseData['visits'])
-                ? collect($responseData['visits']['records'])->pluck('id')->toArray()
-                : [];
-    
-            $requirementIds = isset($responseData['requirements'])
-                ? collect($responseData['requirements']['records'])->pluck('id')->toArray()
-                : [];
-    
-            $activities = $visitService->fetchActivities(
-                $company_id,          // reference id
-                $visitIds,
-                $requirementIds,
-                $limit,
-                $offset
-            );
-    
-            $responseData['activities'] = [
-                'records' => $activities['records'],
-                'meta' => [
-                    'total' => $activities['total'],
-                    'page' => $page,
-                    'limit' => $limit,
-                    'has_more' => ($offset + $limit) < $activities['total'],
-                ],
-            ];
-        }
-    
+
+        $responseData['company'] = $companydata;
+
+        // Fetch visits using reusable function
+        $responseData['visits'] = $this->company_visits($company_id, $companydata->company_type, $page, $limit);
+        $responseData['leads'] = $this->get_assigned_leads($company_id, $companydata->company_type, $page, $limit);
+
         return [
             'success' => true,
             'message' => 'Company data fetched successfully.',
             'data' => $responseData,
+        ];
+    }
+
+    public function get_assigned_leads($company_id = null, $company_type = null, $page = 1, $limit = 10)
+    {
+        $offset = ($page - 1) * $limit;
+        $query = DB::table('leads')
+            ->select(
+                'id',
+                'customer_name',
+                'phone_number',
+                'email',
+                'address',
+                'pin_code',
+                'state',
+                'district',
+                'taluka',
+                'interaction_type',
+                'stage_of_construction',
+                'client_interest',
+                'lead_status',
+                'deal_quantity',
+                'deal_unit',
+                'agent_id',
+                'assign_dealer',
+                'lead_source_type',
+                'lead_source_id',
+                'remarks',
+                'expected_purchase_date',
+                'consumer_finance',
+                'created_at',
+                'updated_at'
+            );
+
+        // Optional filters by company
+        if ($company_id) {
+            $query->where('assign_dealer', $company_id);
+        }
+        if ($company_type) {
+            $query->where('lead_source_type', $company_type);
+        }
+
+        $total = (clone $query)->count();
+
+        $records = $query
+            ->orderBy('id', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        return [
+            'records' => $records,
+            'meta' => [
+                'total' => $total,
+                'active_page' => (int)$page,
+                'limit' => (int)$limit,
+                'pages' => ceil($total / $limit)
+            ],
         ];
     }
 }

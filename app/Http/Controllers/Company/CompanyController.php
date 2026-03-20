@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\Company;
 
 use App\Http\Controllers\Controller;
@@ -25,7 +26,7 @@ class CompanyController extends Controller
             );
         } catch (\Exception $e) {
             throw $e;
-        } 
+        }
     }
     public function createCompany(\App\Http\Requests\Company\CompanyRequest $request)
     {
@@ -80,7 +81,7 @@ class CompanyController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
-    
+
     public function index($company_id)
     {
         try {
@@ -91,11 +92,38 @@ class CompanyController extends Controller
                 200
             );
         } catch (\Exception $e) {
-            $code = $e->getCode();
-            if ($code < 100 || $code > 599) {
-                $code = 500;
-            }
-            return $this->errorResponse($e->getMessage(), $code);
+            return $this->errorResponse($e->getMessage(), 500);
+        }
+    }
+
+
+    public function get_assigned_leads($company_id, $company_type, $page = 1, $limit = 10)
+    {
+        try {
+            $result = $this->companyService->get_assigned_leads($company_id, $company_type, $page, $limit);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200,
+                $result['meta'] ?? []
+            );
+        } catch (\Exception $e) {
+            return $this->errorResponse($e->getMessage(), 500);
+        }
+    }
+
+    public function company_visits($company_id, $company_type, $page = 1, $limit = 10)
+    {
+        try {
+            $result = $this->companyService->company_visits($company_id, $company_type, $page, $limit);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200,
+                $result['meta'] ?? []
+            );
+        } catch (\Exception $e) {
+            return $this->errorResponse($e->getMessage(), 500);
         }
     }
 }

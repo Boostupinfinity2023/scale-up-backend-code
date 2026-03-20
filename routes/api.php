@@ -85,6 +85,8 @@ Route::prefix('v1')
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
         Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
+        Route::get('/lead/replies', [\App\Http\Controllers\Users\Lead::class, 'getReplies']);
+
 
         /**
          *
@@ -95,7 +97,6 @@ Route::prefix('v1')
         Route::post('/users/{userId}/visits', [\App\Http\Controllers\Users\UserController::class, 'shift_visit']);
         Route::match(['get', 'post'], '/users/visits', [\App\Http\Controllers\Users\UserController::class, 'visit_list']);
         Route::put('/users/visits/update/{visit_id}', [\App\Http\Controllers\Users\UserController::class, 'store_visit_activity']);
-        Route::get('/visits/{visit_id}', [\App\Http\Controllers\Users\UserController::class, 'visit_information']);
 
         Route::get('/users/{userId}', [\App\Http\Controllers\Users\UserController::class, 'user_information']);
         /**

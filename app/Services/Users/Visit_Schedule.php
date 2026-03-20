@@ -108,7 +108,6 @@ class Visit_Schedule
         }
     }
 
-
     public function createComment(array $data, $sourceId)
     {
         DB::beginTransaction();
@@ -140,8 +139,6 @@ class Visit_Schedule
             throw $e;
         }
     }
-
-
 
     public function createAgentVisit(array $data)
     {

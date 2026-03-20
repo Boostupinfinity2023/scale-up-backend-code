@@ -186,6 +186,29 @@ class LeadService
             }
         }
 
+        /* ================= VISIT NUMBER (MySQL 8+) ================= */
+        $visitsWithNumber = collect();
+
+        if (!empty($visitIds)) {
+            $visitsWithNumber = DB::table('visit_schedules as v1')
+                ->select(
+                    'v1.id',
+                    DB::raw('(
+                    SELECT COUNT(*)
+                    FROM visit_schedules v2
+                    WHERE v2.reference_type = "lead"
+                    AND v2.reference_id = ' . $leadId . '
+                    AND v2.created_at <= v1.created_at
+                ) as visit_number')
+                )
+                ->where('v1.reference_type', 'lead')
+                ->where('v1.reference_id', $leadId)
+                ->get()
+                ->keyBy('id');
+        }
+
+
+
         /* ================= FETCH VISITS ================= */
         $visits = collect();
 
@@ -323,6 +346,7 @@ class LeadService
                         'created_at' => $log->created_at,
                         'data' => [
                             'visit' => $visit,
+                            'visit_number' => $visitsWithNumber[$visit->id]->visit_number ?? null,
                             'requirements' => $visitRequirements[$visit->id] ?? [],
                             'comments' => collect($visitComments[$visit->id] ?? [])->take(3)->values(),
                         ]

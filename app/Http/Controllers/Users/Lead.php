@@ -98,42 +98,42 @@ class Lead extends Controller
         }
     }
 
-
-    public function Visit_comments(Request $request, $visit_id)
+    public function getReplies(Request $request)
     {
-        $perPage = $request->input('per_page', 20);
-        $page    = $request->input('page', 1);
+        $parentId  = $request->input('parent_id'); // required
+        $perPage   = $request->input('per_page', 10);
+        $page      = $request->input('page', 1);
 
         $offset = ($page - 1) * $perPage;
 
-        // Total count
-        $total = DB::table('visit_comment')
-            ->where('visit_id', $visit_id)
+        /* ================= TOTAL REPLIES ================= */
+        $total = DB::table('lead_comments')
+            ->where('parent_id', $parentId)
             ->count();
 
-        // Fetch paginated data
-        $data = DB::table('visit_comment as vc')
-            ->join('users as u', 'vc.commented_by', '=', 'u.id')
-            ->where('vc.visit_id', $visit_id)
+        /* ================= FETCH REPLIES ================= */
+        $replies = DB::table('lead_comments as lc')
+            ->leftJoin('users as u', 'lc.added_by', '=', 'u.id')
+            ->where('lc.parent_id', $parentId)
             ->select(
-                'vc.id',
-                'vc.comment',
-                'vc.created_at',
+                'lc.id',
+                'lc.parent_id',
+                'lc.comment',
+                'lc.created_at',
                 'u.id as user_id',
-                'u.user_name',
-                'u.email'
+                'u.user_name'
             )
-            ->orderBy('vc.created_at', 'desc')
+            ->orderBy('lc.created_at', 'asc') // replies usually oldest first
             ->offset($offset)
             ->limit($perPage)
             ->get();
 
-        // Check if more records exist
+        /* ================= HAS MORE ================= */
         $hasMore = ($offset + $perPage) < $total;
 
         return $this->successResponse(
-            $data,
-            "Comment fetch successfully.",
+            $replies,
+            "Replies fetched successfully",
             200,
             [
                 'total_record' => $total,
