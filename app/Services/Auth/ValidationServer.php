@@ -21,7 +21,7 @@ class ValidationServer
 
         // Cache for 1 hour to avoid excessive API calls
         $homepage = file_get_contents("http://ip-api.com/json/{$ip}");
-        $data = json_decode($homepage , true);
+        $data = json_decode($homepage, true);
         return $data;
     }
 
@@ -30,12 +30,12 @@ class ValidationServer
      */
     protected function extractBearerToken(Request $request)
     {
-         $authHeader = $request->header('Authorization');
-        
+        $authHeader = $request->header('Authorization');
+
         if ($authHeader && preg_match('/Bearer\s+(\S+)/', $authHeader, $matches)) {
             return $matches[1];
         }
-        
+
         return null;
     }
 
@@ -51,7 +51,7 @@ class ValidationServer
         try {
             $expiryDateTime = new \DateTime($expireTime);
             $currentDateTime = new \DateTime();
-            
+
             return $currentDateTime > $expiryDateTime;
         } catch (\Exception $e) {
             \Log::error('Invalid expire_time format: ' . $e->getMessage());
@@ -71,13 +71,13 @@ class ValidationServer
         try {
             $expiryDateTime = new \DateTime($expireTime);
             $currentDateTime = new \DateTime();
-            
+
             if ($currentDateTime > $expiryDateTime) {
                 return 'expired';
             }
-            
+
             $interval = $currentDateTime->diff($expiryDateTime);
-            
+
             if ($interval->days > 0) {
                 return $interval->days . ' days';
             } elseif ($interval->h > 0) {
@@ -95,7 +95,7 @@ class ValidationServer
     /**
      * Mark session as expired in database
      */
-    protected function markSessionExpired($col='id' ,$sessionId): void
+    protected function markSessionExpired($col = 'id', $sessionId): void
     {
         if (!$sessionId) {
             return;
@@ -103,27 +103,33 @@ class ValidationServer
 
         try {
             \DB::table('session_storage_bucket')
-            ->where($col, $sessionId)
-            ->update([
-                'is_expired' => 'Y',
-            ]);
+                ->where($col, $sessionId)
+                ->update([
+                    'is_expired' => 'Y',
+                ]);
         } catch (\Exception $e) {
             \Log::error('Failed to mark session as expired: ' . $e->getMessage());
         }
     }
 
-     /**
+    /**
      * User data get
      */
-    
+
     protected function UserDeatils($user_id)
     {
-        try{
-            
+        try {
+
             $tableService = new table();
             $userData = $tableService->getTableData([
                 'table' => 'users',
-                'select' => ['users.user_name as full_name','users.email','users.contact_number as phone', 'usr_roles.role_name as user_role'],
+                'select' => [
+                    'users.id as user_id',
+                    'users.user_name as full_name',
+                    'users.email',
+                    'users.contact_number as phone',
+                    'usr_roles.role_name as user_role'
+                ],
                 'joins' => [
                     [
                         'type' => 'left',
@@ -135,26 +141,24 @@ class ValidationServer
                     'users.id' => $user_id, // Add user identification
                 ]
             ]);
-            
+
             if (empty($userData['data']) || count($userData['data']) === 0) {
                 return null; // or return custom response
             }
-        
+
             $user = $userData['data'][0];
-    
+
             return [
+                "user_id"    => $user->user_id ?? "",
                 "full_name"  => $user->full_name ?? "",
                 "email"      => $user->email ?? "",
-                "profile_url"=> $user->profile_url ?? "", // if exists
+                "profile_url" => $user->profile_url ?? "", // if exists
                 "phone"      => $user->phone ?? "",
                 "user_role"  => $user->user_role ?? "",
             ];
-            
-            
-        }catch (\Exception $e){
-           \Log::error('Failed to get user data: ' . $e->getMessage());
+        } catch (\Exception $e) {
+            \Log::error('Failed to get user data: ' . $e->getMessage());
         }
-        
     }
 
     /**
@@ -163,17 +167,17 @@ class ValidationServer
     public function validation()
     {
         try {
-            $request= Request();
+            $request = Request();
             // Extract JWT token
             $jwtToken = $this->extractBearerToken($request);
-            
+
             if (!$jwtToken) {
                 throw new \Exception("Authentication required: Bearer token not provided");
             }
 
             // Get authenticated user (assuming middleware already validated JWT)
             $user = $request->attributes->get('jwt_user');
-            
+
             if (!$user || !isset($user->secret_key)) {
                 throw new \Exception("Invalid authentication context");
             }
@@ -183,7 +187,7 @@ class ValidationServer
             $sessionResult = $tableService->getTableData([
                 'table' => 'session_storage_bucket',
                 'permissions' => [
-                    'token'=>$user->secret_key,
+                    'token' => $user->secret_key,
                     'user_id' => $user->id ?? null, // Add user identification
                     'is_expired' => 'N',
                 ]
@@ -204,14 +208,14 @@ class ValidationServer
             // Check expire_time timestamp
             if (isset($sessionData->expire_time) && $this->isSessionExpired($sessionData->expire_time)) {
                 // Mark session as expired in database
-                $this->markSessionExpired('id',$sessionData->id ?? null);
-                
+                $this->markSessionExpired('id', $sessionData->id ?? null);
+
                 throw new \Exception("Your session has expired on " . date('Y-m-d H:i:s', strtotime($sessionData->expire_time)) . ". Please log in again.");
             }
 
             // Get IP information
             $ipDetails = $this->getIpDetails($sessionData->ip ?? '');
-            
+
             $information = array_merge($ipDetails, [
                 'browser' => $sessionData->browser ?? 'Unknown',
                 'session_ip' => $sessionData->ip ?? 'Unknown',
@@ -242,50 +246,49 @@ class ValidationServer
                     ]
                 ],
             ];
-
         } catch (\Exception $e) {
             \Log::error('Validation Error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             throw $e;
         }
     }
-    
-    
-     /**
+
+
+    /**
      * Logout user session and authentication
      */
-    
-    public function logout(){
+
+    public function logout()
+    {
         try {
-            $request= Request();
-            
+            $request = Request();
+
             $jwtToken = $this->extractBearerToken($request);
-            
+
             if (!$jwtToken) {
                 throw new \Exception("Authentication required: Bearer token not provided");
             }
-            
+
             $user = $request->attributes->get('jwt_user');
-            
+
             if (!$user || !isset($user->secret_key)) {
                 throw new \Exception("Invalid authentication context");
             }
-            
-           $data= $this->markSessionExpired('token',$user->secret_key);
-            
+
+            $data = $this->markSessionExpired('token', $user->secret_key);
+
             return [
                 'status' => 'success',
                 'message' => 'Account logout successfully.',
                 'data' => [],
             ];
-        }
-        catch (\Exception $e) {
+        } catch (\Exception $e) {
             \Log::error('Validation Error: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            
+
             throw $e;
         }
     }

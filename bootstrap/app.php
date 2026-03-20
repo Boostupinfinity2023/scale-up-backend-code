@@ -14,7 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
             __DIR__ . '/../routes/login.php',
             __DIR__ . '/../routes/v1/workplan.php',
             __DIR__ . '/../routes/v1/VisitApi.php',
-            __DIR__ . '/../routes/v1/Dealer.php'
+            __DIR__ . '/../routes/v1/Dealer.php',
+            __DIR__ . '/../routes/v1/HRM.php',
         ],
         commands: __DIR__ . '/../routes/console.php',
         health: '/up',

@@ -10,6 +10,7 @@ class UserListService
     private const CACHE_PREFIX = 'user_list';
 
     private array $drivers = [
+        'Employee'  => Drivers\EmployeeUserDriver::class,
         'Agent'  => Drivers\AgentUserDriver::class,
         'Dealer' => Drivers\DealerUserDriver::class,
         'Architect'  => Drivers\DealerUserDriver::class,
