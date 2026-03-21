@@ -4,14 +4,30 @@ namespace App\Http\Controllers\HRM;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HRM\LeaveRequest;
-use App\Models\HRM\Leave;
+use App\Services\HRM\LeaveServices;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 
 class LeaveController extends Controller
 {
     use ApiResponse;
-    public function index() {}
+
+    public function __construct(private LeaveServices $leaveServices) {}
+
+    public function list(Request $request)
+    {
+        try {
+            $leave =  $this->leaveServices->list($request);
+            return $this->successResponse(
+                $leave['data'],
+                'Leave list',
+                200,
+                $leave['meta']
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 
     public function create(LeaveRequest $request)
     {
@@ -19,9 +35,13 @@ class LeaveController extends Controller
 
             $data = $request->validated();
 
-            $leave = Leave::create($data);
+            $leave = $this->leaveServices->create($data);
 
-            return $this->successResponse("Leave created successfully", $leave);
+            return $this->successResponse(
+                $leave['data'],
+                'Leave created successfully',
+                200,
+            );
         } catch (\Exception $e) {
             throw $e;
         }

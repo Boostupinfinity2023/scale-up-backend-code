@@ -7,6 +7,44 @@ use App\Services\Media\moveBucket;
 
 class LeaveServices
 {
+
+    public function list($request)
+    {
+        try {
+
+            $page = $request->page ?? 1;
+            $limit = $request->limit ?? 10;
+
+            $query = Leave::query()
+                ->leftJoin('users', 'usr_leaves.user_id', '=', 'users.id')
+                ->select(
+                    'usr_leaves.*',
+                    'users.user_name as user_name',
+                );
+
+            $total = $query->count();
+
+            $orders = $query->skip(($page - 1) * $limit)
+                ->take($limit)
+                ->get();
+
+            return [
+                'status' => 'success',
+                'message' => 'Order list',
+                'data' => $orders,
+                'meta' => [
+                    'total' => $total,
+                    'active_page' => (int) $page,
+                    'limit' => (int) $limit,
+                    'pages' => ceil($total / $limit)
+                ]
+            ];
+        } catch (\Throwable $th) {
+            throw $th;
+        }
+    }
+
+
     public function create($data)
     {
         try {
