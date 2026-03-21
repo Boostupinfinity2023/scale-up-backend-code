@@ -222,9 +222,11 @@ class CompanyService
         ];
     }
 
-
     public function company_details($company_id)
     {
+
+        $view = request()->get('view', 'all');
+
         $page  = request()->get('page', 1);
         $limit = request()->get('limit', 10);
 
@@ -246,8 +248,12 @@ class CompanyService
         $responseData['company'] = $companydata;
 
         // Fetch visits using reusable function
-        $responseData['visits'] = $this->company_visits($company_id, $companydata->company_type, $page, $limit);
-        $responseData['leads'] = $this->get_assigned_leads($company_id, $companydata->company_type, $page, $limit);
+        if ($view === 'all' || $view === 'visits') {
+            $responseData['visits'] = $this->company_visits($company_id, $companydata->company_type, $page, $limit);
+        }
+        if ($view === 'all' || $view === 'requirements') {
+            $responseData['leads'] = $this->get_assigned_leads($company_id, $companydata->company_type, $page, $limit);
+        }
 
         return [
             'success' => true,

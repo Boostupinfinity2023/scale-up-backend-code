@@ -60,6 +60,8 @@ Route::prefix('v1')
         Route::put('/company/update/{company_id}', [CompanyController::class, 'updateCompany']);
         Route::post('/company/export', [CompanyController::class, 'exportCompanyData']);
         Route::match(['post', 'get'], '/company/view/{company_id}', [CompanyController::class, 'index']);
+        Route::get('/company/visits/{company_id}', [CompanyController::class, 'company_visits']);
+        Route::get('/company/leads/{company_id}', [CompanyController::class, 'get_assigned_leads']);
         /**
          * Company Routes ends here 
          ***/
