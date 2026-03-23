@@ -54,7 +54,7 @@ class ActivityListService
                     CASE 
                         WHEN a.activity_type = 'meeting' THEN 'Meetings'
                         WHEN a.activity_type = 'expert_camp' THEN 'Ask The Expert Camp'
-                        WHEN a.activity_type = 'milestone_celebration' THEN 'Milestone Celebration'
+                        WHEN a.activity_type = 'milestone' THEN 'Milestone Celebration'
                         WHEN a.activity_type = 'green_certificate' THEN 'GO Green Certificate'
                     END as activity_label
                 ")
