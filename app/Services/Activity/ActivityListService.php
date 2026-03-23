@@ -46,7 +46,18 @@ class ActivityListService
                 'a.meeting_date',
                 'a.cost',
                 'a.created_at',
-                DB::raw('GROUP_CONCAT(DISTINCT d.owner_name) as dealers')
+                DB::raw('GROUP_CONCAT(DISTINCT d.owner_name) as dealers'),
+                DB::raw('(SELECT COUNT(*) FROM activity_attendees at WHERE at.activity_id = a.id) as total_attendees'),
+
+                // Label
+                DB::raw("
+                    CASE 
+                        WHEN a.activity_type = 'meeting' THEN 'Meetings'
+                        WHEN a.activity_type = 'expert_camp' THEN 'Ask The Expert Camp'
+                        WHEN a.activity_type = 'milestone_celebration' THEN 'Milestone Celebration'
+                        WHEN a.activity_type = 'green_certificate' THEN 'GO Green Certificate'
+                    END as activity_label
+                ")
             )
             ->groupBy('a.id')
             ->orderByDesc('a.id')
