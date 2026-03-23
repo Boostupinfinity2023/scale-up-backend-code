@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Workplan;
 
-use App\Http\controllers\Controller;
+use App\Http\Controllers\Controller;
 use App\Http\Requests\Workplan\CreateWorkplanRequest;
 use Illuminate\Http\Request;
 
