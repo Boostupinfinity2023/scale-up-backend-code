@@ -8,6 +8,6 @@ Route::prefix('v1')
     ->middleware(JwtMiddleware::class)
     ->group(function () {
 
-        Route::get('/activities', [ActivityController::class, 'index']);
+        Route::post('/activities', [ActivityController::class, 'index']);
         Route::get('/activities/{id}', [ActivityController::class, 'show']);
     });
