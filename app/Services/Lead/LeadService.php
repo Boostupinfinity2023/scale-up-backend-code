@@ -14,82 +14,204 @@ class LeadService
 {
     public function index()
     {
-        $filters = request()->post("filter");
-        $view = request()->get('view') ??  null;
+        $filters = request()->post('filter');
+        $view    = request()->get('view');
+
         if ($view === 'kpi') {
             return [
-                'status' => 'success',
+                'status'  => 'success',
                 'message' => 'lead fetch successfully.',
-                'data' =>  [],
-                'meta' =>  [],
-                'kpi' => (new kpi)->leads(),
+                'data'    => [],
+                'meta'    => [],
+                'kpi'     => (new kpi)->leads(),
             ];
         }
-        $cleanFilters = array_filter(
-            [
-                "leads.id" => $filters["leadId"] ?? null,
-                "leads.customer_name" => !empty($filters["customerName"])
-                    ? ["like" => $filters["customerName"]]
-                    : null,
-                "leads.phone_number" => !empty($filters["phoneNumber"])
-                    ? ["like" => $filters["phoneNumber"]]
-                    : null,
-                "leads.email" => !empty($filters["email"])
-                    ? ["like" => $filters["email"]]
-                    : null,
-                "leads.agent_id" => !empty($filters["agent_id"])
-                    ? ["like" => $filters["agent_id"]]
-                    : null,
-                "leads.created_at" =>
-                !empty($filters["dateRange"]["from"]) &&
-                    !empty($filters["dateRange"]["to"])
-                    ? [
-                        "between" => [
-                            $filters["dateRange"]["from"],
-                            $filters["dateRange"]["to"],
-                        ],
-                    ]
-                    : null,
-            ],
-            function ($value) {
-                if ($value === null || $value === "") {
-                    return false;
-                }
-                if (
-                    is_array($value) &&
-                    isset($value["like"]) &&
-                    empty($value["like"])
-                ) {
-                    return false;
-                }
-                return true;
-            }
-        );
 
-        try {
-            $lead_table = (new \App\Services\Global_Service\table())->getTableData(
-                [
-                    "table" => "leads",
-                    "select" => ["leads.*", "users.user_name as responsive_person_name",  "users.email as responsive_person_email"],
-                    'joins' => [
-                        [
-                            'type' => 'left',
-                            'table' => 'users',
-                            'on' => ['leads.agent_id', '=', 'users.id']
-                        ]
-                    ],
-                    "filters" => $cleanFilters,
-                ]
-            );
-            return [
-                "status" => "success",
-                "message" => "Company record fetch successfully.",
-                "data" => $lead_table["data"] ?? [],
-                "meta" => $lead_table["meta"] ?? [],
-            ];
-        } catch (Exception $e) {
-            throw $e;
+        // ── Latest Visit Subquery ────────────────────────────────────────────────
+        $latestVisit = DB::table('visit_schedules as vs')
+            ->select([
+                'vs.reference_id',
+                DB::raw('MAX(vs.id) as latest_visit_id'),
+            ])
+            ->where('vs.reference_type', '=', 'lead')
+            ->groupBy('vs.reference_id');
+
+        // ── Latest Requirement Subquery ─────────────────────────────────────────
+        $latestReq = DB::table('requirement_bucket as rb')
+            ->select([
+                'rb.source_id',
+                DB::raw('MAX(rb.id) as latest_req_id'),
+            ])
+            ->where('rb.source_type', '=', 'visit')
+            ->groupBy('rb.source_id');
+
+        // ── Main Query ──────────────────────────────────────────────────────────
+        $query = DB::table('leads')
+
+            // ✅ FIXED: use leftJoin instead of leftJoinSub
+            ->leftJoin('users as u', 'leads.agent_id', '=', 'u.id')
+
+            ->leftJoinSub($latestVisit, 'lv', function ($join) {
+                $join->on('lv.reference_id', '=', 'leads.id');
+            })
+
+            ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'lv.latest_visit_id')
+
+            ->leftJoinSub($latestReq, 'lr', function ($join) {
+                $join->on('lr.source_id', '=', 'lv.latest_visit_id');
+            })
+
+            ->leftJoin('requirement_bucket as rb', 'rb.id', '=', 'lr.latest_req_id')
+            ->leftJoin('companies as c', 'c.id', '=', 'rb.assign_dealer')
+
+            ->select([
+                'leads.*',
+
+                'u.user_name as responsive_person_name',
+                'u.email as responsive_person_email',
+
+                DB::raw("(
+                SELECT COUNT(*)
+                FROM visit_schedules
+                WHERE reference_id = leads.id
+                  AND reference_type = 'lead'
+                ) as total_visits"),
+
+                DB::raw("(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb2
+                    WHERE rb2.source_type = 'visit'
+                    AND rb2.source_id IN (
+                        SELECT vs2.id
+                        FROM visit_schedules vs2
+                        WHERE vs2.reference_id = leads.id
+                            AND vs2.reference_type = 'lead'
+                    )
+                ) as total_requirements"),
+
+                // ✅ Pending
+                DB::raw("(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb2
+                    WHERE rb2.status = 'pending'
+                    AND rb2.source_type = 'visit'
+                    AND rb2.source_id IN (
+                        SELECT vs2.id
+                        FROM visit_schedules vs2
+                        WHERE vs2.reference_id = leads.id
+                            AND vs2.reference_type = 'lead'
+                    )
+                ) as pending_requirements"),
+
+                // ✅ Sale
+                DB::raw("(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb2
+                    WHERE rb2.status = 'sale'
+                    AND rb2.source_type = 'visit'
+                    AND rb2.source_id IN (
+                        SELECT vs2.id
+                        FROM visit_schedules vs2
+                        WHERE vs2.reference_id = leads.id
+                            AND vs2.reference_type = 'lead'
+                    )
+                ) as sale_requirements"),
+
+                // ✅ Sold
+                DB::raw("(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb2
+                    WHERE rb2.status = 'sold'
+                    AND rb2.source_type = 'visit'
+                    AND rb2.source_id IN (
+                        SELECT vs2.id
+                        FROM visit_schedules vs2
+                        WHERE vs2.reference_id = leads.id
+                            AND vs2.reference_type = 'lead'
+                    )
+                ) as sold_requirements"),
+
+                // ✅ Cancelled
+                DB::raw("(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb2
+                    WHERE rb2.status = 'cancelled'
+                    AND rb2.source_type = 'visit'
+                    AND rb2.source_id IN (
+                        SELECT vs2.id
+                        FROM visit_schedules vs2
+                        WHERE vs2.reference_id = leads.id
+                            AND vs2.reference_type = 'lead'
+                    )
+                ) as cancelled_requirements"),
+
+                'lv.latest_visit_id as current_visit_id',
+                'vs.visit_type as current_visit_type',
+                'vs.followup_date_from as current_visit_date',
+                'vs.time as current_visit_time',
+
+                'lr.latest_req_id as current_requirement_id',
+                'rb.quantity as requirement_quantity',
+                'rb.quantity_type as requirement_quantity_type',
+
+                'c.owner_name as assigned_dealer_name',
+                'c.phone as assigned_dealer_phone',
+            ]);
+
+        // ── Filters ─────────────────────────────────────────────────────────────
+        if (!empty($filters['leadId'])) {
+            $query->where('leads.id', $filters['leadId']);
         }
+
+        if (!empty($filters['customerName'])) {
+            $query->where('leads.customer_name', 'like', '%' . $filters['customerName'] . '%');
+        }
+
+        if (!empty($filters['phoneNumber'])) {
+            $query->where('leads.phone_number', 'like', '%' . $filters['phoneNumber'] . '%');
+        }
+
+        if (!empty($filters['email'])) {
+            $query->where('leads.email', 'like', '%' . $filters['email'] . '%');
+        }
+
+        if (!empty($filters['agent_id'])) {
+            $query->where('leads.agent_id', $filters['agent_id']);
+        }
+
+        if (
+            !empty($filters['dateRange']['from']) &&
+            !empty($filters['dateRange']['to'])
+        ) {
+            $query->whereBetween('leads.created_at', [
+                $filters['dateRange']['from'],
+                $filters['dateRange']['to'],
+            ]);
+        }
+
+        // ── Pagination ──────────────────────────────────────────────────────────
+        $limit = (int) (request()->get('limit') ?? 10);
+        $page  = (int) (request()->get('page') ?? 1);
+
+        $total = (clone $query)->count();
+
+        $results = $query
+            ->orderBy('leads.id', 'desc')
+            ->offset(($page - 1) * $limit)
+            ->limit($limit)
+            ->get();
+
+        return [
+            'status'  => 'success',
+            'message' => 'lead fetch successfully.',
+            'data'    => $results,
+            'meta'    => [
+                'total'       => $total,
+                'active_page' => $page,
+                'limit'       => $limit,
+                'pages'       => (int) ceil($total / $limit),
+            ],
+        ];
     }
 
     public function lead_list()
@@ -536,14 +658,12 @@ class LeadService
     {
         DB::beginTransaction();
         try {
-            $data['agent_id'] = isset($data['assign_to']) ? $data['assign_to'] : NULL;
-            unset($data['assign_to']);
             $updated = LeadModules::where("id", $leadId)->update($data);
             DB::commit();
             return [
                 "status" => "success",
-                "message" => "Company updated successfully.",
-                "data" => [],
+                "message" => "Lead updated successfully.",
+                "data" => $updated,
             ];
         } catch (\Exception $e) {
             DB::rollBack();

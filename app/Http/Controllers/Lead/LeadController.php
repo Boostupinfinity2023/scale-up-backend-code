@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Lead;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Lead\LeadCreateRequest;
-use App\Http\Requests\Lead\LeadRequest;
+use App\Http\Requests\Lead\LeadUpdateRequest;
 use Illuminate\Http\Request;
 
 class LeadController extends Controller
@@ -64,7 +64,7 @@ class LeadController extends Controller
         }
     }
 
-    public function update($leadId = null, LeadRequest $request)
+    public function update($leadId = null, LeadUpdateRequest $request)
     {
         try {
             $result = $this->leadService->update($leadId, $request->validated());

@@ -8,29 +8,33 @@ class ActivityListService
 {
     public function getActivities($request)
     {
-        $limit = $request->input('limit', 10);
-        $page  = $request->input('page', 1);
+        $limit  = $request->input('limit', 10);
+        $page   = $request->input('page', 1);
         $offset = ($page - 1) * $limit;
+
+        /* ================= FILTER ================= */
+        $filters = $request->input('filter', []);
+
+        $activityType = $filters['activity_type'] ?? $request->activity_type ?? null;
+        $search       = $filters['search'] ?? $request->search ?? null;
 
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
-            ->leftJoin('activity_dealers as ad', 'a.id', '=', 'ad.activity_id')
-            ->leftJoin('companies as d', 'ad.dealer_id', '=', 'd.id');
+            ->leftJoin('users as u', 'a.created_by', '=', 'u.id');
 
-        /* ================= FILTERS ================= */
-        if (!empty($request->activity_type)) {
-            $baseQuery->where('a.activity_type', $request->activity_type);
+        /* ================= APPLY FILTER ================= */
+        if (!empty($activityType)) {
+            $baseQuery->where('a.activity_type', $activityType);
         }
 
-        if (!empty($request->search)) {
-            $search = $request->search;
+        if (!empty($search)) {
             $baseQuery->where(function ($q) use ($search) {
                 $q->where('a.customer_name', 'like', "%$search%")
                     ->orWhere('a.phone_number', 'like', "%$search%");
             });
         }
 
-        /* ================= TOTAL COUNT ================= */
+        /* ================= TOTAL ================= */
         $total = (clone $baseQuery)
             ->select(DB::raw('COUNT(DISTINCT a.id) as total'))
             ->value('total');
@@ -45,25 +49,69 @@ class ActivityListService
                 'a.meeting_title',
                 'a.meeting_date',
                 'a.cost',
+                'a.billing_amount',
                 'a.created_at',
-                DB::raw('GROUP_CONCAT(DISTINCT d.owner_name) as dealers'),
-                DB::raw('(SELECT COUNT(*) FROM activity_attendees at WHERE at.activity_id = a.id) as total_attendees'),
+                'u.user_name as created_by',
 
-                // Label
-                DB::raw("
-                    CASE 
-                        WHEN a.activity_type = 'meeting' THEN 'Meetings'
-                        WHEN a.activity_type = 'expert_camp' THEN 'Ask The Expert Camp'
-                        WHEN a.activity_type = 'milestone' THEN 'Milestone Celebration'
-                        WHEN a.activity_type = 'green_certificate' THEN 'GO Green Certificate'
-                    END as activity_label
-                ")
+                // attendees count
+                DB::raw("(SELECT COUNT(*) FROM activity_attendees at WHERE at.activity_id = a.id) as attendees")
             )
-            ->groupBy('a.id')
             ->orderByDesc('a.id')
             ->offset($offset)
             ->limit($limit)
             ->get();
+
+        /* ================= FORMAT DATA ================= */
+        $activities = $activities->map(function ($item) {
+
+            switch ($item->activity_type) {
+
+                case 'meeting':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Meetings',
+                        'title' => $item->meeting_title,
+                        'date' => $item->meeting_date,
+                        'billing_amount' => $item->billing_amount,
+                        'attendees' => $item->attendees,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'expert_camp':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Ask The Expert Camp',
+                        'attendees' => $item->attendees,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'milestone':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Milestone Celebration',
+                        'customer_name' => $item->customer_name,
+                        'phone' => $item->phone_number,
+                        'cost' => $item->cost,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'green_certificate':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'GO Green Certificate',
+                        'customer_name' => $item->customer_name,
+                        'phone' => $item->phone_number,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                default:
+                    return (array) $item;
+            }
+        });
 
         /* ================= RESPONSE ================= */
         return [
