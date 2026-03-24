@@ -3,29 +3,29 @@
 namespace App\Http\Controllers\Activity;
 
 use App\Http\Controllers\Controller;
-use App\Services\Activity\ActivityListService;
+use App\Services\Activity\ActivityService;
+use App\Http\Requests\Activity\StoreActivityRequest;
 use Illuminate\Http\Request;
 use App\Traits\ApiResponse;
 
 class ActivityController extends Controller
 {
     use ApiResponse;
-    protected $activityListService;
+    protected $activityService;
 
-    public function __construct(ActivityListService $activityListService)
+    public function __construct(ActivityService $activityService)
     {
-        $this->activityListService = $activityListService;
+        $this->activityService = $activityService;
     }
 
-    public function index(Request $request)
+    public function store(StoreActivityRequest $request)
     {
         try {
-            $result = $this->activityListService->getActivities($request);
+            $response = $this->activityService->create($request);
             return $this->successResponse(
-                $result['data'],
-                $result['message'],
-                200,
-                $result['meta']
+                $response['data'],
+                $response['message'],
+                200
             );
         } catch (\Exception $e) {
             throw $e;

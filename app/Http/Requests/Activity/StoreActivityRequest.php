@@ -1,0 +1,70 @@
+<?php
+// app/Http/Requests/StoreActivityRequest.php
+
+namespace App\Http\Requests\Activity;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use App\Traits\ApiResponse;
+
+
+class StoreActivityRequest extends FormRequest
+{
+
+    use ApiResponse;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+
+    public function rules()
+    {
+        return [
+            'activity_type' => 'required|in:meeting,expert_camp,milestone,green_certificate',
+
+            // Consumer
+            'customer_name' => 'nullable|string|max:255',
+            'phone_number' => 'nullable|string|max:20',
+            'address' => 'nullable|string',
+            'city' => 'nullable|string',
+            'state' => 'nullable|string',
+            'pincode' => 'nullable|string',
+
+            // Meeting
+            'meeting_date' => 'nullable|date',
+            'meeting_title' => 'nullable|string|max:255',
+
+            // Social
+            'is_social_shared' => 'nullable|boolean',
+            'social_link' => 'nullable|string',
+
+            // Others
+            'description' => 'nullable|string',
+            'cost' => 'nullable|numeric',
+            'billing_amount' => 'nullable|numeric',
+            'gifts_used' => 'nullable|string',
+            'gift_quantity' => 'nullable|integer',
+
+            // Arrays
+            'dealers' => 'nullable|array',
+            'dealers.*' => 'integer',
+
+            'attendees' => 'nullable|array',
+            'attendees.*.name' => 'required_with:attendees|string',
+            'attendees.*.phone' => 'nullable|string',
+
+            // Image
+            'image' => 'nullable|string'
+        ];
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        throw new HttpResponseException(
+            $this->validationErrorResponse($validator->errors())
+        );
+    }
+}
