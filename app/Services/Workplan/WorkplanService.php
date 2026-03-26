@@ -9,81 +9,30 @@ use Illuminate\Support\Facades\DB;
 
 class WorkplanService
 {
-
-    private const CACHE_TTL = 300; // 5 minutes
-
-    public function index($request)
-    {
-        $query = Workplan::query()
-            ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
-            ->select(
-                'usr_work_plans.user_id',
-                'users.user_name',
-                'users.email as user_email',
-                DB::raw('COUNT(*) as total'),
-                DB::raw('SUM(CASE WHEN status = "completed" THEN 1 ELSE 0 END) as completed'),
-                DB::raw('MAX(usr_work_plans.date) as last_date'),
-                DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.city) as cities'),
-                DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.state) as states')
-            )
-            ->groupBy('usr_work_plans.user_id', 'users.user_name', 'users.email');
-
-        // Date range filter (critical for month-based queries)
-        if ($request->filled('date_from') && $request->filled('date_to')) {
-            $query->whereBetween('usr_work_plans.date', [
-                $request->date_from,
-                $request->date_to
-            ]);
-        }
-
-        if ($request->filled('state')) {
-            $query->where('usr_work_plans.state', $request->state);
-        }
-
-        if ($request->filled('city')) {
-            $query->where('usr_work_plans.city', $request->city);
-        }
-
-        // Paginate agents, not plans
-        $result = $query->paginate($request->limit ?? 20);
-
-        return [
-            'data' => $result->items(),
-            'meta' => [
-                'total'       => $result->total(),
-                'active_page' => $result->currentPage(),
-                'limit'       => $result->perPage(),
-                'pages'       => $result->lastPage(),
-            ]
-        ];
-    }
+    public function __construct(private WorkplanCache $cache) {}
 
     public function groupedSummary($request)
     {
         $filter = $request->input('filter', []);
         $page   = $request->input('page', 1);
-        $limit  = $request->input('limit', 20);
+        $limit  = $request->input('limit');
 
-        // Parse date range from filter object
         $dateFrom = isset($filter['date']['start'])
-            ? date('Y-m-d', strtotime($filter['date']['start']))
-            : null;
+            ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
         $dateTo = isset($filter['date']['end'])
-            ? date('Y-m-d', strtotime($filter['date']['end']))
-            : null;
+            ? date('Y-m-d', strtotime($filter['date']['end'])) : null;
 
-        // Build a stable, unique cache key from all filter params
-        $cacheKey = $this->buildCacheKey('workplan_summary', [
+        $cacheKey = $this->cache->summaryKey([
             'date_from' => $dateFrom,
             'date_to'   => $dateTo,
-            'state'     => $filter['state'] ?? null,
-            'city'      => $filter['city'] ?? null,
+            'state'     => $filter['state']   ?? null,
+            'city'      => $filter['city']    ?? null,
             'user_id'   => $filter['user_id'] ?? null,
             'page'      => $page,
             'limit'     => $limit,
         ]);
 
-        $data = Cache::remember($cacheKey, self::CACHE_TTL, function () use (
+        $data = $this->cache->remember($cacheKey, function () use (
             $filter,
             $dateFrom,
             $dateTo,
@@ -92,41 +41,47 @@ class WorkplanService
         ) {
             $query = Workplan::query()
                 ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
+                ->leftJoin(DB::raw('(
+                    SELECT
+                        wp_inner.user_id,
+                        COUNT(cr.id) AS pending_requests
+                    FROM usr_work_plans wp_inner
+                    INNER JOIN usr_work_plan_change_requests cr
+                        ON cr.work_plan_id = wp_inner.id
+                        AND cr.status = \'pending\'
+                    GROUP BY wp_inner.user_id
+                ) AS cr_counts'), 'cr_counts.user_id', '=', 'usr_work_plans.user_id')
                 ->select(
                     'usr_work_plans.user_id',
                     'users.user_name',
                     'users.email as user_email',
                     DB::raw('COUNT(*) as total'),
                     DB::raw('MAX(usr_work_plans.date) as last_date'),
-                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.city ORDER BY usr_work_plans.city SEPARATOR ",") as cities'),
-                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.state ORDER BY usr_work_plans.state SEPARATOR ",") as states')
+                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.city  ORDER BY usr_work_plans.city  SEPARATOR ",") as cities'),
+                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.state ORDER BY usr_work_plans.state SEPARATOR ",") as states'),
+                    DB::raw('COALESCE(MAX(cr_counts.pending_requests), 0) as pending_requests') // ← new
                 )
                 ->groupBy('usr_work_plans.user_id', 'users.user_name', 'users.email');
 
             if ($dateFrom && $dateTo) {
                 $query->whereBetween('usr_work_plans.date', [$dateFrom, $dateTo]);
             }
-            if (!empty($filter['state'])) {
-                $query->where('usr_work_plans.state', $filter['state']);
-            }
-            if (!empty($filter['city'])) {
-                $query->where('usr_work_plans.city', $filter['city']);
-            }
-            if (!empty($filter['user_id'])) {
-                $query->where('usr_work_plans.user_id', $filter['user_id']);
-            }
+            if (!empty($filter['state']))   $query->where('usr_work_plans.state',   $filter['state']);
+            if (!empty($filter['city']))    $query->where('usr_work_plans.city',    $filter['city']);
+            if (!empty($filter['user_id'])) $query->where('usr_work_plans.user_id', $filter['user_id']);
 
             $result = $query->orderByDesc('total')->paginate($limit, ['*'], 'page', $page);
 
             return [
                 'data' => collect($result->items())->map(fn($row) => [
-                    'user_id'    => $row->user_id,
-                    'user_name'  => $row->user_name,
-                    'user_email' => $row->user_email,
-                    'total'      => (int) $row->total,
-                    'lastDate'  => $row->last_date,
-                    'cities'     => $row->cities ? explode(',', $row->cities) : [],
-                    'states'     => $row->states ? explode(',', $row->states) : [],
+                    'user_id'          => $row->user_id,
+                    'user_name'        => $row->user_name,
+                    'user_email'       => $row->user_email,
+                    'total'            => (int) $row->total,
+                    'lastDate'         => $row->last_date,
+                    'cities'           => $row->cities ? explode(',', $row->cities) : [],
+                    'states'           => $row->states ? explode(',', $row->states) : [],
+                    'pending_requests' => (int) $row->pending_requests, // ← new
                 ]),
                 'meta' => [
                     'total'       => $result->total(),
@@ -138,9 +93,9 @@ class WorkplanService
         });
 
         return [
-            'data' => $data['data'],
+            'data'    => $data['data'],
             'message' => 'No data found',
-            'meta' => $data['meta'],
+            'meta'    => $data['meta'],
         ];
     }
 
@@ -149,24 +104,39 @@ class WorkplanService
     {
         $filter   = $request->input('filter', []);
         $dateFrom = isset($filter['date']['start'])
-            ? date('Y-m-d', strtotime($filter['date']['start']))
-            : null;
+            ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
         $dateTo = isset($filter['date']['end'])
-            ? date('Y-m-d', strtotime($filter['date']['end']))
-            : null;
+            ? date('Y-m-d', strtotime($filter['date']['end'])) : null;
 
-        $cacheKey = $this->buildCacheKey("workplan_agent_{$userId}", [
+        $cacheKey =  $this->cache->agentKey($userId, [
             'date_from' => $dateFrom,
             'date_to'   => $dateTo,
         ]);
 
-        $data = Cache::remember($cacheKey, self::CACHE_TTL, function () use ($userId, $dateFrom, $dateTo) {
+        $data = $this->cache->remember($cacheKey, function () use ($userId, $dateFrom, $dateTo) {
             $query = Workplan::query()
                 ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
+                ->leftJoin('usr_work_plan_change_requests as cr', function ($join) {
+                    $join->on('cr.work_plan_id', '=', 'usr_work_plans.id')
+                        ->whereRaw('cr.id = (
+                             SELECT MAX(id)
+                             FROM usr_work_plan_change_requests
+                             WHERE work_plan_id = usr_work_plans.id
+                         )');
+                })
                 ->select(
                     'usr_work_plans.*',
                     'users.user_name',
-                    'users.email as user_email'
+                    'users.email as user_email',
+                    'cr.id          as cr_id',
+                    'cr.status      as cr_status',
+                    'cr.old_state   as cr_old_state',
+                    'cr.old_city    as cr_old_city',
+                    'cr.old_date    as cr_old_date',
+                    'cr.new_state   as cr_new_state',
+                    'cr.new_city    as cr_new_city',
+                    'cr.new_date    as cr_new_date',
+                    'cr.reason      as cr_reason'
                 )
                 ->where('usr_work_plans.user_id', $userId);
 
@@ -174,58 +144,86 @@ class WorkplanService
                 $query->whereBetween('usr_work_plans.date', [$dateFrom, $dateTo]);
             }
 
-            return $query->orderByDesc('usr_work_plans.date')->get();
+            return $query
+                ->orderByDesc('usr_work_plans.date')
+                ->get()
+                ->map(fn($row) => [
+                    'id'         => $row->id,
+                    'user_id'    => $row->user_id,
+                    'user_name'  => $row->user_name,
+                    'user_email' => $row->user_email,
+                    'state'      => $row->state,
+                    'city'       => $row->city,
+                    'date'       => $row->date,
+                    'change_request' => $row->cr_id ? [
+                        'id'        => $row->cr_id,
+                        'status'    => $row->cr_status,
+                        'old_state' => $row->cr_old_state,
+                        'old_city'  => $row->cr_old_city,
+                        'old_date'  => $row->cr_old_date,
+                        'new_state' => $row->cr_new_state,
+                        'new_city'  => $row->cr_new_city,
+                        'new_date'  => $row->cr_new_date,
+                        'reason'    => $row->cr_reason,
+                    ] : null,
+                ]);
         });
 
         return [
-            'data' => $data,
+            'data'    => $data,
             'message' => 'No data found',
-            'meta' => []
+            'meta'    => [],
         ];
     }
 
+    // ─── Create ──────────────────────────────────────────────────────────────
     public function create($data)
     {
-        try {
-            $data['created_by'] = auth()->id();
-            $workplan = Workplan::create($data);
-
-            $this->invalidateUserCache($workplan->user_id);
-            // dispatch(fn() => $this->agentPlans($data, $workplan->user_id))->afterResponse();
-
-            return $workplan;
-        } catch (\Exception $e) {
-            throw $e;
-        }
+        $data['created_by'] = auth()->id();
+        $workplan = Workplan::create($data);
+        $this->cache->flush();
+        return $workplan;
     }
 
-
-    private function invalidateUserCache(int $userId): void
+    public function getUserWorkPlans($userId, $perPage = 10)
     {
-        // Store all generated keys in a registry so we can delete them later
-        $registry = Cache::get('workplan_cache_registry', []);
+        $plans = WorkPlan::with([
+            'agent:id,user_name,email',
+            'changeRequests'
+        ])
+            ->where('user_id', $userId)
+            ->orderBy('date', 'asc')
+            ->paginate($perPage);
 
-        foreach ($registry as $key) {
-            Cache::forget($key);
-        }
+        // Transform data
+        $plans->getCollection()->transform(function ($plan) {
+            return [
+                'id' => $plan->id,
+                'user_id' => $plan->user_id,
+                'state' => $plan->state,
+                'city' => $plan->city,
+                'date' => $plan->date,
+                'created_by' => $plan->created_by,
 
-        // Clear the registry too
-        Cache::forget('workplan_cache_registry');
-    }
+                'agent' => [
+                    'name' => $plan->agent->user_name ?? null,
+                    'email' => $plan->agent->email ?? null,
+                ],
 
-    // Update buildCacheKey to register every key it creates
-    private function buildCacheKey(string $prefix, array $params): string
-    {
-        ksort($params);
-        $key = $prefix . ':' . md5(json_encode($params));
+                'changeRequests' => $plan->changeRequests->map(function ($req) {
+                    return [
+                        'id' => $req->id,
+                        'status' => $req->status,
+                        'oldState' => $req->old_state,
+                        'oldCity' => $req->old_city,
+                        'newState' => $req->new_state,
+                        'newCity' => $req->new_city,
+                        'reason' => $req->reason,
+                    ];
+                })->values(),
+            ];
+        });
 
-        // Register this key for later invalidation
-        $registry = Cache::get('workplan_cache_registry', []);
-        if (!in_array($key, $registry)) {
-            $registry[] = $key;
-            Cache::put('workplan_cache_registry', $registry, 3600);
-        }
-
-        return $key;
+        return $plans;
     }
 }

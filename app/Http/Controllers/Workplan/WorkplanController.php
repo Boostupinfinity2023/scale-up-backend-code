@@ -17,20 +17,20 @@ class WorkplanController extends Controller
         $this->workplanService = $workplanService;
     }
 
-    public function index(Request $request)
-    {
-        try {
-            $result = $this->workplanService->index($request);
-            return $this->successResponse(
-                $result['data'] ?? [],
-                $result['message'] ?? 'No data found',
-                200,
-                $result['meta'] ?? []
-            );
-        } catch (\Exception $e) {
-            throw $e;
-        }
-    }
+    // public function index(Request $request)
+    // {
+    //     try {
+    //         $result = $this->workplanService->index($request);
+    //         return $this->successResponse(
+    //             $result['data'] ?? [],
+    //             $result['message'] ?? 'No data found',
+    //             200,
+    //             $result['meta'] ?? []
+    //         );
+    //     } catch (\Exception $e) {
+    //         throw $e;
+    //     }
+    // }
 
 
     public function groupedSummary(Request $request)
@@ -91,5 +91,32 @@ class WorkplanController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+
+    public function getUserWorkPlans(int $userId, Request $request)
+    {
+        $perPage = $request->input('limit', 10);
+
+        if (!$userId) {
+            return response()->json([
+                'status' => false,
+                'message' => 'user_id is required'
+            ], 400);
+        }
+
+        $plans = $this->workplanService->getUserWorkPlans($userId, $perPage);
+
+        return $this->successResponse(
+            $plans->items(),
+            'Work plans fetched successfully',
+            200,
+            [
+                'current_page' => $plans->currentPage(),
+                'last_page' => $plans->lastPage(),
+                'per_page' => $plans->perPage(),
+                'total' => $plans->total(),
+            ]
+        );
     }
 }

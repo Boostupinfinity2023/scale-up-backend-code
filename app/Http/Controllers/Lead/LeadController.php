@@ -81,4 +81,31 @@ class LeadController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
+
+    public function status_change($leadId = null, Request $request)
+    {
+        try {
+
+            if ($leadId == null) {
+                return throw new \Exception('Lead ID is required', 400);
+            }
+
+            if (!in_array($request->lead_status, ['open', 'won', 'lost'])) {
+                return throw new \Exception('Status is required', 400);
+            }
+
+            $result = $this->leadService->updateStatus($leadId, $request->lead_status);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
 }

@@ -8,13 +8,14 @@ class LeadLogService
 {
     /* ================= CREATE LOG ================= */
 
-    public function createLog($leadId, $type, $referenceId = null, $userId = null)
+    public function createLog($leadId, $type, $referenceId = null, $userId = null, $description = null)
     {
         return LeadLog::create([
             'lead_id' => $leadId,
             'type' => $type,
             'reference_id' => $referenceId,
             'user_id' => $userId,
+            'description' => $description
         ]);
     }
 

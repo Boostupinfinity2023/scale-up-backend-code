@@ -677,8 +677,20 @@ class LeadService
 
     public function updateStatus($leadId, $status)
     {
+        DB::beginTransaction();
         try {
             LeadModules::where("id", $leadId)->update(['lead_status' => $status]);
+            $leadLogService = new LeadLogService();
+
+            $leadLogService->createLog(
+                $leadId,
+                'lead_status_updated',
+                $leadId,
+                auth()->id(),
+                'Lead status updated to ' . $status
+            );
+
+            DB::commit();
             return [
                 "status" => "success",
                 "message" => "Lead status updated successfully.",

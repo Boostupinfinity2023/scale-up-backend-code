@@ -85,6 +85,7 @@ Route::prefix('v1')
         Route::match(['post', 'get'], '/lead', [LeadController::class, 'index']);
         Route::post('/lead/create', [LeadController::class, 'create']);
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
+        Route::put('/lead/status/change/{lead_id}', [LeadController::class, 'status_change']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
         Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
         Route::get('/lead/replies', [\App\Http\Controllers\Users\Lead::class, 'getReplies']);

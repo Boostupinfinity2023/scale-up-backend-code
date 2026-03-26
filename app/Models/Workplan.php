@@ -18,4 +18,14 @@ class Workplan extends Model
         'date',
         'created_by',
     ];
+
+    public function agent()
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    public function changeRequests()
+    {
+        return $this->hasMany(WorkPlanChangeRequest::class, 'work_plan_id');
+    }
 }

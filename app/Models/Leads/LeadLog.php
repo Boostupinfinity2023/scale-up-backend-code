@@ -16,6 +16,7 @@ class LeadLog extends Model
         'type',
         'reference_id',
         'user_id',
+        'description'
     ];
 
     public $timestamps = true;
