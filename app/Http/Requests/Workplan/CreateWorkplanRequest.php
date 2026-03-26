@@ -27,11 +27,12 @@ class CreateWorkplanRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => 'required|exists:users,id',
-            'state' => 'required|string',
-            'city' => 'required|string',
-            'date' => 'required|array',
-            'date.*' => 'required|date',
+            'workplans'             => 'required|array|min:1',
+            'workplans.*.user_id'   => 'required|exists:users,id',
+            'workplans.*.state'     => 'required|string',
+            'workplans.*.city'      => 'required|string',
+            'workplans.*.date'      => 'required|array|min:1',
+            'workplans.*.date.*'    => 'required|date',
         ];
     }
     /**

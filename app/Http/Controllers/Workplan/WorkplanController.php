@@ -33,16 +33,54 @@ class WorkplanController extends Controller
     }
 
 
+    public function groupedSummary(Request $request)
+    {
+        try {
+            $result = $this->workplanService->groupedSummary($request);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200,
+                $result['meta'] ?? []
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function agentPlans(Request $request, int $userId)
+    {
+        try {
+            $result = $this->workplanService->agentPlans($request, $userId);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200,
+                $result['meta'] ?? []
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+
+
     public function create(CreateWorkplanRequest $request)
     {
         try {
             $validated = $request->validated();
             $result = [];
 
-            foreach ($validated['date'] as $value) {
-                $data = $validated;
-                $data['date'] = $value;
-                $result[] = $this->workplanService->create($data);
+            foreach ($validated['workplans'] as $entry) {
+                foreach ($entry['date'] as $date) {
+                    $data = [
+                        'user_id' => $entry['user_id'],
+                        'state'   => $entry['state'],
+                        'city'    => $entry['city'],
+                        'date'    => $date,
+                    ];
+                    $result[] = $this->workplanService->create($data);
+                }
             }
 
             return $this->successResponse(
