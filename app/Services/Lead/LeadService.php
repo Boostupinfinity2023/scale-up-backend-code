@@ -500,6 +500,16 @@ class LeadService
                     ]
                 ];
             }
+
+            if ($log->type === 'lead_status_updated') {
+                $history[] = [
+                    'type' => 'lead_status_updated',
+                    'created_at' => $log->created_at,
+                    'data' => [
+                        'description' => $log->description
+                    ]
+                ];
+            }
         }
 
         return [
