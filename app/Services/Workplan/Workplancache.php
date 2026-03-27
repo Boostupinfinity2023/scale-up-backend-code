@@ -4,7 +4,7 @@ namespace App\Services\Workplan;
 
 use Illuminate\Support\Facades\Cache;
 
-class WorkplanCache
+class Workplancache
 {
     private const TTL          = 300;   // seconds individual cache entries live
     private const REGISTRY_TTL = 3600; // seconds the key registry itself lives

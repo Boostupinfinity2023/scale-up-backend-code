@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class WorkplanService
 {
-    public function __construct(private WorkplanCache $cache) {}
+    public function __construct(private Workplancache $cache) {}
 
     public function groupedSummary($request)
     {

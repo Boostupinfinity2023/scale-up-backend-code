@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 class WorkplanChangeRequestService
 {
-    public function __construct(private WorkplanCache $cache) {}
+    public function __construct(private Workplancache $cache) {}
 
     // ─── Store ────────────────────────────────────────────────────────────────
     public function store($request, int $workPlanId)
