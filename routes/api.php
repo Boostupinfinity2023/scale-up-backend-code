@@ -87,6 +87,7 @@ Route::prefix('v1')
         Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
         Route::put('/lead/status/change/{lead_id}', [LeadController::class, 'status_change']);
         Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
+        Route::get('/lead/{lead_id}/history', [LeadController::class, 'getLeadHistory']);
         Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
         Route::get('/lead/replies', [\App\Http\Controllers\Users\Lead::class, 'getReplies']);
 
@@ -115,6 +116,8 @@ Route::prefix('v1')
         Route::get('/visit-comments/{visit_id}', [\App\Http\Controllers\Users\Lead::class, 'Visit_comments']);
 
         Route::post('/requirement/add', [\App\Http\Controllers\Requirement\Requirement::class, 'add_requirement']);
+        Route::put('/requirement/status/{id}', [\App\Http\Controllers\Requirement\Requirement::class, 'update_requirement_status']);
+
         /***
          *
          * Assigned New Shift end

@@ -91,7 +91,7 @@ class Visit_Schedule
                         'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
                         'assign_dealer' => $data['assign_dealer'] ?? null,
                         'created_by'    => auth()->id(),
-                        'status'        => 'open',
+                        'status'        => 'pending',
                     ]);
                 }
             }

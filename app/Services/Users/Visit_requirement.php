@@ -1,10 +1,13 @@
 <?php
+
 namespace App\Services\Users;
+
 use App\Models\Users\Visit_requirement as Visit_requirement_module;
 use App\Models\Users\Assigned_shift;
 use Carbon\Carbon;
 use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
+
 class Visit_requirement
 {
     protected  $module;
@@ -15,38 +18,38 @@ class Visit_requirement
     public function update($req_id, $req = [])
     {
         DB::beginTransaction();
-    
+
         try {
             $changedFields = [];
-    
+
             // -----------------------
             // UPDATE EXISTING
             // -----------------------
             if (!empty($req_id)) {
-    
+
                 $record = $this->module->find($req_id);
-    
+
                 if (!$record) {
                     DB::rollBack();
                     return [
                         'status' => 'not_found'
                     ];
                 }
-    
+
                 $oldData = $record->only([
                     'requirement',
                     'quantity',
                     'quantity_type'
                 ]);
-    
+
                 $newData = collect($req)->only([
                     'requirement',
                     'quantity',
                     'quantity_type'
                 ])->toArray();
-    
+
                 $changes = [];
-    
+
                 foreach ($newData as $key => $value) {
                     if ($oldData[$key] != $value) {
                         $changes[$key] = [
@@ -55,17 +58,15 @@ class Visit_requirement
                         ];
                     }
                 }
-    
+
                 if (!empty($changes)) {
                     $record->update($newData);
-    
+
                     $changedFields[] = [
                         'id' => $record->id,
                         'changes' => $changes
                     ];
-    
                 }
-    
             }
             // -----------------------
             // INSERT NEW
@@ -81,35 +82,57 @@ class Visit_requirement
                     'status'        => 'open',
                 ]);
             }
-    
+
             DB::commit();
-    
+
             return [
                 'status' => empty($changedFields) ? 'no_change' : 'success',
                 'changed_fields' => $changedFields
             ];
-    
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
     }
-    public function create($data = []){
-        try{
-           DB::beginTransaction();
-           $requirement = $this->module::create($data);
-           (new \App\Services\History)->store([
+    public function create($data = [])
+    {
+        try {
+            DB::beginTransaction();
+            $requirement = $this->module::create($data);
+            (new \App\Services\History)->store([
                 'explain_text' => "Added new requirement #{$requirement->id}",
                 'reference_to' => "requirement_bucket|{$requirement->id}",
             ]);
-           
+
             DB::commit();
             return [
                 'status' => 'success',
                 'message' => "Requirement successfully Added.",
             ];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
         }
-        catch (\Exception $e) {
+    }
+
+    public function updateStatus($id, $status)
+    {
+        try {
+            DB::beginTransaction();
+            $requirement = $this->module::find($id);
+            if (!$requirement) {
+                DB::rollBack();
+                throw new \Exception("Requirement not found.");
+            }
+            $requirement->update([
+                'status' => $status,
+            ]);
+            DB::commit();
+            return [
+                'status' => 'success',
+                'message' => "Requirement successfully updated.",
+            ];
+        } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }

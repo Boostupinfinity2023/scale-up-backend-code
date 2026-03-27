@@ -281,13 +281,110 @@ class LeadService
         }
     }
 
-    public function getLeadHistory($leadId, $limit = 20)
+    public function getLeadHistory($leadId, $request)
     {
+        $limit = $request['limit'] ?? 20;
         $fetchLimit = $limit + 1;
 
+        $type = $request['type'] ?? 'all';
+        $fromDate = $request['from_date'] ?? null;
+        $toDate = $request['to_date'] ?? null;
+
+
+        /* ================= REQUIREMENT ONLY ================= */
+        if ($type === 'requirement') {
+
+            $visitIds = DB::table('visit_schedules')
+                ->where('reference_type', 'lead')
+                ->where('reference_id', $leadId)
+                ->pluck('id')
+                ->toArray();
+
+            if (empty($visitIds)) {
+                return [
+                    'data' => [],
+                    'has_more' => false
+                ];
+            }
+
+            $query = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->where('requirement_bucket.source_type', 'visit')
+                ->whereIn('requirement_bucket.source_id', $visitIds);
+
+            // 🔹 DATE FILTER
+            if (!empty($fromDate) && !empty($toDate)) {
+                $query->whereBetween('requirement_bucket.created_at', [
+                    $fromDate . ' 00:00:00',
+                    $toDate . ' 23:59:59'
+                ]);
+            } elseif (!empty($fromDate)) {
+                $query->whereDate('requirement_bucket.created_at', '>=', $fromDate);
+            } elseif (!empty($toDate)) {
+                $query->whereDate('requirement_bucket.created_at', '<=', $toDate);
+            }
+
+            $requirements = $query
+                ->orderByDesc('requirement_bucket.created_at')
+                ->limit($fetchLimit)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_id as visit_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'requirement_bucket.created_at',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get();
+
+            $hasMore = $requirements->count() > $limit;
+            $requirements = $requirements->take($limit)->values();
+
+            $history = [];
+
+            foreach ($requirements as $req) {
+                $history[] = [
+                    'type' => 'requirement',
+                    'created_at' => $req->created_at,
+                    'data' => $req
+                ];
+            }
+
+            return [
+                'data' => $history,
+                'has_more' => $hasMore
+            ];
+        }
+
+
         /* ================= GET LOGS ================= */
-        $logs = DB::table('lead_logs')
-            ->where('lead_id', $leadId)
+        $logsQuery = DB::table('lead_logs')
+            ->where('lead_id', $leadId);
+
+        if ($type === 'visit') {
+            $logsQuery->where('type', 'visit_created');
+        }
+
+        if ($type === 'comment') {
+            $logsQuery->where('type', 'comment_added');
+        }
+
+        // 🔹 DATE FILTER
+        if (!empty($fromDate) && !empty($toDate)) {
+            $logsQuery->whereBetween('created_at', [
+                $fromDate . ' 00:00:00',
+                $toDate . ' 23:59:59'
+            ]);
+        } elseif (!empty($fromDate)) {
+            $logsQuery->whereDate('created_at', '>=', $fromDate);
+        } elseif (!empty($toDate)) {
+            $logsQuery->whereDate('created_at', '<=', $toDate);
+        }
+
+        $logs = $logsQuery
             ->orderByDesc('created_at')
             ->limit($fetchLimit)
             ->get();
@@ -308,7 +405,7 @@ class LeadService
             }
         }
 
-        /* ================= VISIT NUMBER (MySQL 8+) ================= */
+        /* ================= VISIT NUMBER ================= */
         $visitsWithNumber = collect();
 
         if (!empty($visitIds)) {
@@ -328,8 +425,6 @@ class LeadService
                 ->get()
                 ->keyBy('id');
         }
-
-
 
         /* ================= FETCH VISITS ================= */
         $visits = collect();
@@ -387,7 +482,7 @@ class LeadService
                 ->whereNull('lead_comments.parent_id')
                 ->select(
                     'lead_comments.id',
-                    'lead_comments.source_id', // ✅ FIXED
+                    'lead_comments.source_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
                     'users.user_name as added_by_name'
@@ -408,7 +503,7 @@ class LeadService
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
-                ->groupBy('parent_id'); // ✅ FIXED
+                ->groupBy('parent_id');
 
             $visitComments = $visitComments->groupBy('source_id');
 
@@ -451,7 +546,7 @@ class LeadService
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
-                ->groupBy('parent_id'); // ✅ FIXED
+                ->groupBy('parent_id');
         }
 
         /* ================= FINAL BUILD ================= */
@@ -463,20 +558,28 @@ class LeadService
                 $visit = $visits[$log->reference_id] ?? null;
 
                 if ($visit) {
+
+                    $requirements = $visitRequirements[$visit->id] ?? [];
+
+                    // 🔥 REQUIREMENT FILTER
+                    if ($type === 'requirement' && empty($requirements)) {
+                        continue;
+                    }
+
                     $history[] = [
                         'type' => 'visit',
                         'created_at' => $log->created_at,
                         'data' => [
                             'visit' => $visit,
                             'visit_number' => $visitsWithNumber[$visit->id]->visit_number ?? null,
-                            'requirements' => $visitRequirements[$visit->id] ?? [],
+                            'requirements' => $requirements,
                             'comments' => collect($visitComments[$visit->id] ?? [])->take(3)->values(),
                         ]
                     ];
                 }
             }
 
-            if ($log->type === 'comment_added') {
+            if ($log->type === 'comment_added' && $type !== 'requirement') {
                 $comment = $comments[$log->reference_id] ?? null;
 
                 if ($comment) {
@@ -491,30 +594,32 @@ class LeadService
                 }
             }
 
-            if ($log->type === 'lead_created') {
-                $history[] = [
-                    'type' => 'lead_created',
-                    'created_at' => $log->created_at,
-                    'data' => [
-                        'message' => 'Lead created'
-                    ]
-                ];
-            }
+            if ($type === 'all') {
+                if ($log->type === 'lead_created') {
+                    $history[] = [
+                        'type' => 'lead_created',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'message' => 'Lead created'
+                        ]
+                    ];
+                }
 
-            if ($log->type === 'lead_status_updated') {
-                $history[] = [
-                    'type' => 'lead_status_updated',
-                    'created_at' => $log->created_at,
-                    'data' => [
-                        'description' => $log->description
-                    ]
-                ];
+                if ($log->type === 'lead_status_updated') {
+                    $history[] = [
+                        'type' => 'lead_status_updated',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'description' => $log->description
+                        ]
+                    ];
+                }
             }
         }
 
         return [
+            'data' => $history,
             'has_more' => $hasMore,
-            'data' => $history
         ];
     }
 
@@ -554,7 +659,7 @@ class LeadService
             ->select('lead_images.*', 'users.user_name as uploaded_by_name')
             ->get();
 
-        $responseData->lead_history = $this->getLeadHistory($leadId);
+        // $responseData->lead_history = $this->getLeadHistory($leadId);
 
         return [
             'success' => true,
@@ -646,8 +751,6 @@ class LeadService
             throw $e;
         }
     }
-
-
 
     public function createByAgent($data)
     {

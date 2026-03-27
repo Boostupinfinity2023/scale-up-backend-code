@@ -54,12 +54,6 @@ class Lead extends Controller
         try {
             $validated = $request->validated();
 
-            /*
-             |---------------------------------------
-             | Normalize data
-             |---------------------------------------
-             | Agar single object aaya → array bana do
-             */
             if (isset($validated[0]) === false) {
                 $validated = [$validated];
             }

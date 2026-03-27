@@ -15,6 +15,7 @@ class UserListService
         'Dealer' => Drivers\DealerUserDriver::class,
         'Architect'  => Drivers\DealerUserDriver::class,
         'Mason'  => Drivers\DealerUserDriver::class,
+        'lead'  => Drivers\LeadDriver::class,
     ];
 
     public function getUserTree(?string $type = null): array

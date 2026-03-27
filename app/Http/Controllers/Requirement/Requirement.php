@@ -1,8 +1,11 @@
 <?php
+
 namespace App\Http\Controllers\Requirement;
+
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Services\Users\Visit_requirement;
+
 class Requirement extends Controller
 {
     use \App\Traits\ApiResponse;
@@ -33,9 +36,8 @@ class Requirement extends Controller
                 'quantity_type.required' => 'Quantity type is required',
             ]
         );
-        try
-        {
-            
+        try {
+
             $response = $this->service->create([
                 'requirement'   => $req['requirement'],
                 'quantity'      => $req['quantity'],
@@ -45,10 +47,32 @@ class Requirement extends Controller
                 'created_by'    => auth()->id(),
                 'status'        => 'open',
             ]);
-            return $this->successResponse([],$response['message'] ?? "request successfully execute." , 201);
-        }catch(\Exception $e)
-        {
+            return $this->successResponse([], $response['message'] ?? "request successfully execute.", 201);
+        } catch (\Exception $e) {
             throw $e;
+        }
+    }
+
+    public function update_requirement_status($id, Request $request)
+    {
+        try {
+            $validated = $request->validate([
+                'status' => 'required|in:pending,sale,sold,cancelled',
+            ]);
+
+            $result = $this->service->updateStatus($id, $validated['status']);
+
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
         }
     }
 }

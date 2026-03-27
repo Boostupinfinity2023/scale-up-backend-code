@@ -46,6 +46,28 @@ class LeadController extends Controller
         }
     }
 
+
+    public function getLeadHistory($leadId = null, Request $request)
+    {
+        try {
+            $result = $this->leadService->getLeadHistory($leadId, $request->all());
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'Lead history fetched successfully.',
+                200,
+                $result['has_more']
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
+
+
+
     public function create(LeadCreateRequest $request)
     {
         try {
