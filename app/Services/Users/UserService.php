@@ -132,7 +132,22 @@ class UserService
                     ]
                 ],
                 'filters' => $cleanFilters,
-                'group_by' => ['users.id']
+                'group_by' => [
+                    'users.id',
+                    'users.user_name',
+                    'users.contact_number',
+                    'users.email',
+                    'users.device_name',
+                    'users.device_id',
+                    'users.role_id',
+                    'users.country',
+                    'users.state',
+                    'users.city',
+                    'users.pin',
+                    'users.address',
+                    'users.status',
+                    'users.created_at'
+                ]
             ]);
 
             return [
