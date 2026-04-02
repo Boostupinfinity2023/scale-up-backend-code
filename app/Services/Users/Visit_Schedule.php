@@ -80,6 +80,7 @@ class Visit_Schedule
                 );
             }
 
+
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([

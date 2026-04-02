@@ -26,6 +26,6 @@ class Workplan extends Model
 
     public function changeRequests()
     {
-        return $this->hasMany(WorkPlanChangeRequest::class, 'work_plan_id');
+        return $this->hasMany(WorkplanChangeRequest::class, 'work_plan_id');
     }
 }

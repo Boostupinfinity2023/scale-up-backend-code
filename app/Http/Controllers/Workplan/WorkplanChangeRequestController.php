@@ -41,7 +41,11 @@ class WorkplanChangeRequestController extends Controller
                 ? 'Request approved and workplan updated successfully.'
                 : 'Request rejected.';
 
-            return $this->successResponse($message, $changeRequest, 200);
+            return response()->json([
+                'success' => true,
+                'data'   => $changeRequest,
+                'message'=>$message
+            ]);
         } catch (\Exception $e) {
             throw $e;
         }
