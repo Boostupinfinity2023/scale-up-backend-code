@@ -56,6 +56,7 @@ class StoreActivityRequest extends FormRequest
             'attendees.*.name' => 'required_with:attendees|string',
             'attendees.*.phone' => 'nullable|string',
 
+            'created_by' => 'nullable|exists:users,id',
             // Image
             'image' => 'nullable|string'
         ];
