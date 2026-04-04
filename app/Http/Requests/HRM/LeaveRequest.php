@@ -20,6 +20,7 @@ class LeaveRequest extends FormRequest
     public function rules(): array
     {
         return [
+            "user_id" => "nullable|exists:users,id",
             "leave_type" => "required|string",
             "leave_duration" => "required|string",
             "from_date" => "required|date",
