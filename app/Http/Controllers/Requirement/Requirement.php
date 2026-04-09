@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Requirement;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Services\Users\Visit_requirement;
+use App\Services\Requirement\index;
+use App\Http\Requests\Requirement\CreateRequests;
 
 class Requirement extends Controller
 {
@@ -14,6 +16,7 @@ class Requirement extends Controller
     {
         $this->service = new Visit_requirement();
     }
+
     public function add_requirement(Request $request)
     {
         $req = $request->post();
@@ -45,13 +48,32 @@ class Requirement extends Controller
                 'source_type'   => $req['source_type'],
                 'source_id'     => $req['source_id'],
                 'created_by'    => auth()->id(),
-                'status'        => 'open',
+                'status'        => 'pending',
             ]);
             return $this->successResponse([], $response['message'] ?? "request successfully execute.", 201);
         } catch (\Exception $e) {
             throw $e;
         }
     }
+
+    public function Create(CreateRequests $request)
+    {
+        try {
+            $req = $request->validated();
+            $requiremen = new index();
+
+            $response = $requiremen->create($req);
+
+            return $this->successResponse(
+                [],
+                $response['message'] ?? "request successfully execute.",
+                201
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
 
     public function update_requirement_status($id, Request $request)
     {

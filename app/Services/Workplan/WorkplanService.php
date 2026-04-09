@@ -6,6 +6,7 @@ use App\Models\Workplan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use App\Services\Workplan\WorkplanNotifiaction;
 
 class WorkplanService
 {
@@ -179,10 +180,19 @@ class WorkplanService
     // ─── Create ──────────────────────────────────────────────────────────────
     public function create($data)
     {
-        $data['created_by'] = auth()->id();
-        $workplan = Workplan::create($data);
-        $this->cache->flush();
-        return $workplan;
+        try {
+            $data['created_by'] = auth()->id();
+
+            $workplan = Workplan::create($data);
+
+            $this->cache->flush();
+
+            app(WorkplanNotifiaction::class)->create($workplan);
+
+            return $workplan;
+        } catch (\Exception $e) {
+            return $e->getMessage();
+        }
     }
 
     public function getUserWorkPlans($userId, $perPage = 10)

@@ -10,6 +10,8 @@ return Application::configure(basePath: dirname(__DIR__))
         api: [
             __DIR__ . '/../routes/api.php',
             __DIR__ . '/../routes/v1/manageUser.php',
+            __DIR__ . '/../routes/v1/Requirement.php',
+            __DIR__ . '/../routes/v1/Announcement.php',
             __DIR__ . '/../routes/v1/manageExpense.php',
             __DIR__ . '/../routes/login.php',
             __DIR__ . '/../routes/v1/Workplan.php',
