@@ -342,7 +342,7 @@ class LeadService
 
             $requirements = $query
                 ->orderByDesc('requirement_bucket.created_at')
-                ->offset($offset)        // 👈 ADDED
+                ->offset($offset)
                 ->limit($fetchLimit)
                 ->select(
                     'requirement_bucket.id',
@@ -393,6 +393,10 @@ class LeadService
             $logsQuery->where('type', 'comment_added');
         }
 
+        if ($type === 'requirement') {
+            $logsQuery->where('type', 'requirement_added');
+        }
+
         // 🔹 DATE FILTER
         if (!empty($fromDate) && !empty($toDate)) {
             $logsQuery->whereBetween('created_at', [
@@ -407,7 +411,7 @@ class LeadService
 
         $logs = $logsQuery
             ->orderByDesc('created_at')
-            ->offset($offset)            // 👈 ADDED
+            ->offset($offset)
             ->limit($fetchLimit)
             ->get();
 
@@ -417,6 +421,7 @@ class LeadService
         /* ================= COLLECT IDS ================= */
         $visitIds = [];
         $commentIds = [];
+        $requirementIds = []; // 👈 ADDED
 
         foreach ($logs as $log) {
             if ($log->type === 'visit_created') {
@@ -424,6 +429,9 @@ class LeadService
             }
             if ($log->type === 'comment_added') {
                 $commentIds[] = $log->reference_id;
+            }
+            if ($log->type === 'requirement_added') { // 👈 ADDED
+                $requirementIds[] = $log->reference_id;
             }
         }
 
@@ -435,12 +443,12 @@ class LeadService
                 ->select(
                     'v1.id',
                     DB::raw('(
-                SELECT COUNT(*)
-                FROM visit_schedules v2
-                WHERE v2.reference_type = "lead"
-                AND v2.reference_id = ' . $leadId . '
-                AND v2.created_at <= v1.created_at
-            ) as visit_number')
+            SELECT COUNT(*)
+            FROM visit_schedules v2
+            WHERE v2.reference_type = "lead"
+            AND v2.reference_id = ' . $leadId . '
+            AND v2.created_at <= v1.created_at
+        ) as visit_number')
                 )
                 ->where('v1.reference_type', 'lead')
                 ->where('v1.reference_id', $leadId)
@@ -494,6 +502,29 @@ class LeadService
                 )
                 ->get()
                 ->groupBy('source_id');
+        }
+
+        /* ================= DIRECT REQUIREMENTS (from logs) ================= */
+        $directRequirements = collect(); // 👈 ADDED
+
+        if (!empty($requirementIds)) {
+            $directRequirements = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->whereIn('requirement_bucket.id', $requirementIds)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_type',
+                    'requirement_bucket.source_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'requirement_bucket.created_at',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get()
+                ->keyBy('id');
         }
 
         /* ================= VISIT COMMENTS ================= */
@@ -617,6 +648,19 @@ class LeadService
                             'comment' => $comment,
                             'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
                         ]
+                    ];
+                }
+            }
+
+            // 👈 ADDED: requirement_added log handling
+            if ($log->type === 'requirement_added') {
+                $requirement = $directRequirements[$log->reference_id] ?? null;
+
+                if ($requirement) {
+                    $history[] = [
+                        'type'       => 'requirement',
+                        'created_at' => $log->created_at,
+                        'data'       => $requirement
                     ];
                 }
             }
