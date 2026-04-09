@@ -98,7 +98,7 @@ class AnnouncementService
                             title: 'New Announcement',
                             message: $announcement->title,
                             type: NotificationTypeEnum::ANNOUNCEMENT_CREATED,
-                            notifiableType: Announcement::class,
+                            notifiableType: 'announcements',
                             notifiableId: $announcement->id
                         );
                     }
