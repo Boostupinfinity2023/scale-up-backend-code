@@ -59,4 +59,31 @@ class index
             throw $e;
         }
     }
+
+
+    public function update($id, $data)
+    {
+        try {
+            DB::beginTransaction();
+
+            $update = DB::table("requirement_bucket")->where("id", $id)->update($data);
+
+            if (!$update) {
+                DB::rollBack();
+                return [
+                    'status' => 'error',
+                    'message' => 'Failed to update requirement.',
+                ];
+            }
+
+            DB::commit();
+            return [
+                'status' => 'success',
+                'message' => 'The requirement has been updated successfully.',
+            ];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
 }

@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Services\Users\Visit_requirement;
 use App\Services\Requirement\index;
 use App\Http\Requests\Requirement\CreateRequests;
+use App\Http\Requests\Requirement\UpdateRequests;
 
 class Requirement extends Controller
 {
@@ -73,6 +74,26 @@ class Requirement extends Controller
             throw $e;
         }
     }
+
+
+    public function update_requirement($id, UpdateRequests $request)
+    {
+        try {
+            $req = $request->validated();
+            $requiremen = new index();
+
+            $response = $requiremen->update($id, $req);
+
+            return $this->successResponse(
+                [],
+                $response['message'] ?? "request successfully execute.",
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
 
 
     public function update_requirement_status($id, Request $request)
