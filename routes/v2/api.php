@@ -16,6 +16,14 @@ use App\Http\Controllers\v2\Media\MediaController;
 use App\Http\Controllers\v2\Company\CompanyController;
 use App\Http\Controllers\v2\Authentication\ChangePasswordController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\Activity\ActivityController;
+use App\Http\Controllers\Activity\ActivityListController;
+use App\Http\Controllers\HRM\LeaveController;
+use App\Http\Controllers\Dealer\OrderController;
+use App\Http\Controllers\Workplan\WorkplanController;
+use App\Http\Controllers\Workplan\WorkplanChangeRequestController;
+use App\Http\Controllers\Visit\ListController;
+
 
 Route::prefix('v2')->group(function () {
     Route::post('auth/register', [Registration::class, 'registerUser']);
@@ -29,7 +37,7 @@ Route::prefix('v2')->group(function () {
 });
 
 
-Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
+Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::get('/auth/logout', [validation::class, 'Logout']);
     Route::post('/auth/change-password', [ChangePasswordController::class, 'changePassword']);
@@ -42,7 +50,9 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
     Route::post('/lead/create', [LeadController::class, 'create']);
     Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
     Route::put('/lead/update-status/{lead_id}', [LeadController::class, 'updateStatus']);
-    Route::get('/lead/view/{lead_id}', [LeadController::class, 'view']);
+    Route::get('/lead/view/{lead_id}', [LeadController::class, 'appView']);
+    Route::get('/lead/{lead_id}/history', [LeadController::class, 'getLeadHistory']);
+    Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
 
     Route::get('/profile', [UserController::class, 'profile']);
     Route::post('/profile', [UserController::class, 'updateProfile']);
@@ -50,34 +60,35 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
 
     Route::get('/company/{type}', [UserController::class, 'conpany_list']);
 
-        Route::get('/users/{userId}' , [UserController::class, 'user_information']);
+    Route::get('/users/{userId}', [UserController::class, 'user_information']);
     Route::post('/users', [UserController::class, 'index']);
     Route::post('/users/create', [UserController::class, 'create']);
     Route::put('/users/update/{id}', [UserController::class, 'update']);
     Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
 
-        Route::post('/users/{userId}/visits' , [UserController::class, 'shift_visit']);
-        Route::post('/visits' , [UserController::class, 'visits']);
-        Route::put('/users/visits/update/{visit_id}' , [UserController::class, 'store_visit_activity']);
-        Route::get('/visits/{visit_id}' , [UserController::class, 'visit_information']);
+    Route::post('/users/{userId}/visits', [UserController::class, 'shift_visit']);
+    Route::post('/visits', [UserController::class, 'visits']);
+    Route::put('/users/visits/update/{visit_id}', [UserController::class, 'store_visit_activity']);
+    Route::get('/visits/{visit_id}', [UserController::class, 'visit_information']);
+    Route::get('/visits/info/{visit_id}', [ListController::class, 'visitCommentinfo']);
 
     Route::get('/lead/stats', [Lead::class, 'lead_stats']);
-        Route::get('/visit/stats' , [UserController::class, 'visit_stats']);
-        Route::post('/attendance/stats' , [UserController::class, 'attendance_stats']);
+    Route::get('/visit/stats', [UserController::class, 'visit_stats']);
+    Route::post('/attendance/stats', [UserController::class, 'attendance_stats']);
 
-        Route::post('/visits/create' , [Lead::class, 'create_visits']);
-        Route::get('/visits/contact/{type}' , [Lead::class, 'contact_type']);
-        Route::get('/visitstatus' , [Lead::class, 'visitstatus']);
+    Route::post('/visits/create', [Lead::class, 'create_visits']);
+    Route::get('/visits/contact/{type}', [Lead::class, 'contact_type']);
+    Route::get('/visitstatus', [Lead::class, 'visitstatus']);
 
-        Route::put('/visits/update/{id}' , [Lead::class, 'update_shifting_schedule']);
+    Route::put('/visits/update/{id}', [Lead::class, 'update_shifting_schedule']);
 
-        Route::post('/requirement/add' , [Requirement::class, 'add_requirement']);
+    Route::post('/requirement/add', [Requirement::class, 'add_requirement']);
 
 
-        Route::post('/users/attendance' , [User_Attendance::class, 'attendance_mark']);
-        Route::get('/users/attendance/status' , [User_Attendance::class, 'attendance_status']);
-        Route::match(['get' , 'post'] , '/users/attendance/list' , [User_Attendance::class, 'index']);
-        Route::match(['get' , 'post'] , '/users/attendance/working_hours' , [User_Attendance::class, 'working_hours']);
+    Route::post('/users/attendance', [User_Attendance::class, 'attendance_mark']);
+    Route::get('/users/attendance/status', [User_Attendance::class, 'attendance_status']);
+    Route::match(['get', 'post'], '/users/attendance/list', [User_Attendance::class, 'AppAttendanceindex']);
+    Route::match(['get', 'post'], '/users/attendance/working_hours', [User_Attendance::class, 'working_hours']);
 
 
     Route::post('/expense', [ExpenseController::class, 'index']);
@@ -90,4 +101,19 @@ Route::prefix('v2')->middleware(JwtMiddleware::class) ->group(function () {
 
     Route::post('/update-location', [LocationController::class, 'updateLocation']);
     Route::get('/all-latest-locations', [LocationController::class, 'allLatestLocations']);
+
+
+    Route::post('/activities/create', [ActivityController::class, 'store']);
+    Route::post('/activities', [ActivityListController::class, 'indexApp']);
+
+    Route::post('/leave/create', [LeaveController::class, 'create']);
+    Route::match(['GET', 'POST'], '/leave/list', [LeaveController::class, 'Applist']);
+
+
+    Route::post('/order/create', [OrderController::class, 'create']);
+    Route::match(['GET', 'POST'], '/order/list', [OrderController::class, 'listapp']);
+
+    Route::match(['GET', 'POST'], '/workplan/user', [WorkplanController::class, 'getUserWorkPlans']);
+    Route::post('/workplan/change-request/{workPlanId}', [WorkplanChangeRequestController::class, 'storeAPP']);
+
 });

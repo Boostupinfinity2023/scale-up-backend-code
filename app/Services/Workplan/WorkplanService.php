@@ -9,13 +9,15 @@ use Illuminate\Support\Facades\DB;
 
 class WorkplanService
 {
-    public function __construct(private Workplancache $cache) {}
+    public function __construct(private Workplancache $cache)
+    {
+    }
 
     public function groupedSummary($request)
     {
         $filter = $request->input('filter', []);
-        $page   = $request->input('page', 1);
-        $limit  = $request->input('limit');
+        $page = $request->input('page', 1);
+        $limit = $request->input('limit');
 
         $dateFrom = isset($filter['date']['start'])
             ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
@@ -24,21 +26,15 @@ class WorkplanService
 
         $cacheKey = $this->cache->summaryKey([
             'date_from' => $dateFrom,
-            'date_to'   => $dateTo,
-            'state'     => $filter['state']   ?? null,
-            'city'      => $filter['city']    ?? null,
-            'user_id'   => $filter['user_id'] ?? null,
-            'page'      => $page,
-            'limit'     => $limit,
+            'date_to' => $dateTo,
+            'state' => $filter['state'] ?? null,
+            'city' => $filter['city'] ?? null,
+            'user_id' => $filter['user_id'] ?? null,
+            'page' => $page,
+            'limit' => $limit,
         ]);
 
-        $data = $this->cache->remember($cacheKey, function () use (
-            $filter,
-            $dateFrom,
-            $dateTo,
-            $page,
-            $limit
-        ) {
+        $data = $this->cache->remember($cacheKey, function () use ($filter, $dateFrom, $dateTo, $page, $limit) {
             $query = Workplan::query()
                 ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
                 ->leftJoin(DB::raw('(
@@ -66,51 +62,54 @@ class WorkplanService
             if ($dateFrom && $dateTo) {
                 $query->whereBetween('usr_work_plans.date', [$dateFrom, $dateTo]);
             }
-            if (!empty($filter['state']))   $query->where('usr_work_plans.state',   $filter['state']);
-            if (!empty($filter['city']))    $query->where('usr_work_plans.city',    $filter['city']);
-            if (!empty($filter['user_id'])) $query->where('usr_work_plans.user_id', $filter['user_id']);
+            if (!empty($filter['state']))
+                $query->where('usr_work_plans.state', $filter['state']);
+            if (!empty($filter['city']))
+                $query->where('usr_work_plans.city', $filter['city']);
+            if (!empty($filter['user_id']))
+                $query->where('usr_work_plans.user_id', $filter['user_id']);
 
             $result = $query->orderByDesc('total')->paginate($limit, ['*'], 'page', $page);
 
             return [
                 'data' => collect($result->items())->map(fn($row) => [
-                    'user_id'          => $row->user_id,
-                    'user_name'        => $row->user_name,
-                    'user_email'       => $row->user_email,
-                    'total'            => (int) $row->total,
-                    'lastDate'         => $row->last_date,
-                    'cities'           => $row->cities ? explode(',', $row->cities) : [],
-                    'states'           => $row->states ? explode(',', $row->states) : [],
+                    'user_id' => $row->user_id,
+                    'user_name' => $row->user_name,
+                    'user_email' => $row->user_email,
+                    'total' => (int) $row->total,
+                    'lastDate' => $row->last_date,
+                    'cities' => $row->cities ? explode(',', $row->cities) : [],
+                    'states' => $row->states ? explode(',', $row->states) : [],
                     'pending_requests' => (int) $row->pending_requests, // ← new
                 ]),
                 'meta' => [
-                    'total'       => $result->total(),
+                    'total' => $result->total(),
                     'active_page' => $result->currentPage(),
-                    'limit'       => $result->perPage(),
-                    'pages'       => $result->lastPage(),
+                    'limit' => $result->perPage(),
+                    'pages' => $result->lastPage(),
                 ],
             ];
         });
 
         return [
-            'data'    => $data['data'],
+            'data' => $data['data'],
             'message' => 'No data found',
-            'meta'    => $data['meta'],
+            'meta' => $data['meta'],
         ];
     }
 
 
     public function agentPlans(Request $request, int $userId)
     {
-        $filter   = $request->input('filter', []);
+        $filter = $request->input('filter', []);
         $dateFrom = isset($filter['date']['start'])
             ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
         $dateTo = isset($filter['date']['end'])
             ? date('Y-m-d', strtotime($filter['date']['end'])) : null;
 
-        $cacheKey =  $this->cache->agentKey($userId, [
+        $cacheKey = $this->cache->agentKey($userId, [
             'date_from' => $dateFrom,
-            'date_to'   => $dateTo,
+            'date_to' => $dateTo,
         ]);
 
         $data = $this->cache->remember($cacheKey, function () use ($userId, $dateFrom, $dateTo) {
@@ -148,31 +147,31 @@ class WorkplanService
                 ->orderByDesc('usr_work_plans.date')
                 ->get()
                 ->map(fn($row) => [
-                    'id'         => $row->id,
-                    'user_id'    => $row->user_id,
-                    'user_name'  => $row->user_name,
+                    'id' => $row->id,
+                    'user_id' => $row->user_id,
+                    'user_name' => $row->user_name,
                     'user_email' => $row->user_email,
-                    'state'      => $row->state,
-                    'city'       => $row->city,
-                    'date'       => $row->date,
+                    'state' => $row->state,
+                    'city' => $row->city,
+                    'date' => $row->date,
                     'change_request' => $row->cr_id ? [
-                        'id'        => $row->cr_id,
-                        'status'    => $row->cr_status,
+                        'id' => $row->cr_id,
+                        'status' => $row->cr_status,
                         'old_state' => $row->cr_old_state,
-                        'old_city'  => $row->cr_old_city,
-                        'old_date'  => $row->cr_old_date,
+                        'old_city' => $row->cr_old_city,
+                        'old_date' => $row->cr_old_date,
                         'new_state' => $row->cr_new_state,
-                        'new_city'  => $row->cr_new_city,
-                        'new_date'  => $row->cr_new_date,
-                        'reason'    => $row->cr_reason,
+                        'new_city' => $row->cr_new_city,
+                        'new_date' => $row->cr_new_date,
+                        'reason' => $row->cr_reason,
                     ] : null,
                 ]);
         });
 
         return [
-            'data'    => $data,
+            'data' => $data,
             'message' => 'No data found',
-            'meta'    => [],
+            'meta' => [],
         ];
     }
 
@@ -225,5 +224,91 @@ class WorkplanService
         });
 
         return $plans;
+    }
+    public function getAppUserWorkPlans($request)
+    {
+        try {
+            $page = $request->page ?? 1;
+            $limit = $request->limit ?? 10;
+
+            $query = WorkPlan::query()
+                ->with(['agent:id,user_name,email', 'changeRequests'])
+                ->where('user_id', auth()->id())
+                ->orderBy('date', 'asc');
+
+            $filters = $request->filter ?? [];
+
+            //  SEARCH FILTER
+            if (!empty($filters['search'])) {
+                $search = $filters['search'];
+
+                $query->where(function ($q) use ($search) {
+                    $q->where('state', 'like', "%{$search}%")
+                        ->orWhere('city', 'like', "%{$search}%")
+                        ->orWhere('date', 'like', "%{$search}%")
+
+                        //  search in agent relation
+                        ->orWhereHas('agent', function ($q2) use ($search) {
+                            $q2->where('user_name', 'like', "%{$search}%")
+                                ->orWhere('email', 'like', "%{$search}%");
+                        });
+                });
+            }
+
+            //  DATE RANGE FILTER
+            if (!empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])) {
+                $from = $filters['dateRange']['from'];
+                $to = $filters['dateRange']['to'];
+
+                $query->whereBetween('date', [$from, $to]);
+            }
+
+            $total = $query->count();
+
+            $plans = $query->skip(($page - 1) * $limit)
+                ->take($limit)
+                ->get()
+                ->map(function ($plan) {
+                    return [
+                        'id' => $plan->id,
+                        'user_id' => $plan->user_id,
+                        'state' => $plan->state,
+                        'city' => $plan->city,
+                        'date' => $plan->date,
+                        'created_by' => $plan->created_by,
+
+                        'agent' => [
+                            'name' => $plan->agent->user_name ?? null,
+                            'email' => $plan->agent->email ?? null,
+                        ],
+
+                        'changeRequests' => $plan->changeRequests->map(function ($req) {
+                            return [
+                                'id' => $req->id,
+                                'status' => $req->status,
+                                'oldState' => $req->old_state,
+                                'oldCity' => $req->old_city,
+                                'newState' => $req->new_state,
+                                'newCity' => $req->new_city,
+                                'reason' => $req->reason,
+                            ];
+                        })->values(),
+                    ];
+                });
+
+            return [
+                'status' => 'success',
+                'message' => 'Work plan list',
+                'data' => $plans,
+                'meta' => [
+                    'total' => $total,
+                    'active_page' => (int) $page,
+                    'limit' => (int) $limit,
+                    'pages' => ceil($total / $limit),
+                ],
+            ];
+        } catch (\Throwable $th) {
+            throw $th;
+        }
     }
 }

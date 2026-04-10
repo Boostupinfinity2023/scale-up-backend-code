@@ -3,20 +3,21 @@
 namespace App\Services\Activity;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class ActivityListService
 {
     public function getActivities($request)
     {
-        $limit  = $request->input('limit', 10);
-        $page   = $request->input('page', 1);
+        $limit = $request->input('limit', 10);
+        $page = $request->input('page', 1);
         $offset = ($page - 1) * $limit;
 
         /* ================= FILTER ================= */
         $filters = $request->input('filter', []);
 
         $activityType = $filters['activity_type'] ?? $request->activity_type ?? null;
-        $search       = $filters['search'] ?? $request->search ?? null;
+        $search = $filters['search'] ?? $request->search ?? null;
 
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
@@ -34,6 +35,137 @@ class ActivityListService
             });
         }
 
+        /* ================= TOTAL ================= */
+        $total = (clone $baseQuery)
+            ->select(DB::raw('COUNT(DISTINCT a.id) as total'))
+            ->value('total');
+
+        /* ================= FETCH DATA ================= */
+        $activities = $baseQuery
+            ->select(
+                'a.id',
+                'a.activity_type',
+                'a.customer_name',
+                'a.phone_number',
+                'a.meeting_title',
+                'a.meeting_date',
+                'a.cost',
+                'a.billing_amount',
+                'a.created_at',
+                'u.user_name as created_by',
+
+                // attendees count
+                DB::raw("(SELECT COUNT(*) FROM activity_attendees at WHERE at.activity_id = a.id) as attendees")
+            )
+            ->orderByDesc('a.id')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        /* ================= FORMAT DATA ================= */
+        $activities = $activities->map(function ($item) {
+
+            switch ($item->activity_type) {
+
+                case 'meeting':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Meetings',
+                        'title' => $item->meeting_title,
+                        'date' => $item->meeting_date,
+                        'billing_amount' => $item->billing_amount,
+                        'attendees' => $item->attendees,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'expert_camp':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Ask The Expert Camp',
+                        'attendees' => $item->attendees,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'milestone':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'Milestone Celebration',
+                        'customer_name' => $item->customer_name,
+                        'phone' => $item->phone_number,
+                        'cost' => $item->cost,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                case 'green_certificate':
+                    return [
+                        'id' => $item->id,
+                        'activity_label' => 'GO Green Certificate',
+                        'customer_name' => $item->customer_name,
+                        'phone' => $item->phone_number,
+                        'created_by' => $item->created_by,
+                        'created_at' => $item->created_at
+                    ];
+
+                default:
+                    return (array) $item;
+            }
+        });
+
+        /* ================= RESPONSE ================= */
+        return [
+            'status' => 'success',
+            'message' => 'list',
+            'data' => $activities,
+            'meta' => [
+                'total' => (int) $total,
+                'active_page' => (int) $page,
+                'limit' => (int) $limit,
+                'pages' => $limit > 0 ? (int) ceil($total / $limit) : 0
+            ]
+        ];
+    }
+    public function getActivitiesApp($request)
+    {
+        $limit = $request->input('limit', 10);
+        $page = $request->input('page', 1);
+        $offset = ($page - 1) * $limit;
+
+        /* ================= FILTER ================= */
+        $filters = $request->input('filter', []);
+
+        $activityType = $filters['activity_type'] ?? $request->activity_type ?? null;
+        $search = $filters['search'] ?? $request->search ?? null;
+
+        /* ================= BASE QUERY ================= */
+        $baseQuery = DB::table('activities as a')
+            ->leftJoin('users as u', 'a.created_by', '=', 'u.id');
+
+        /* ================= APPLY FILTER ================= */
+        if (!empty($activityType)) {
+            $baseQuery->where('a.activity_type', $activityType);
+        }
+
+        $baseQuery->where('a.created_by', auth()->id());
+
+        if (!empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])) {
+            $from = $filters['dateRange']['from'];
+            $to = $filters['dateRange']['to'];
+
+            $baseQuery->where(function ($q) use ($from, $to) {
+                $q->whereBetween(DB::raw('DATE(a.meeting_date)'), [$from, $to])
+                    ->orWhereBetween(DB::raw('DATE(a.created_at)'), [$from, $to]);
+            });
+        }
+        if (!empty($search)) {
+            $baseQuery->where(function ($q) use ($search) {
+                $q->where('a.customer_name', 'like', "%$search%")
+                    ->orWhere('a.phone_number', 'like', "%$search%")
+                    ->orWhere('a.meeting_title', 'like', "%$search%");
+            });
+        }
         /* ================= TOTAL ================= */
         $total = (clone $baseQuery)
             ->select(DB::raw('COUNT(DISTINCT a.id) as total'))

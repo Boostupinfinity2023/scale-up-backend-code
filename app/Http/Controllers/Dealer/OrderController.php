@@ -26,6 +26,20 @@ class OrderController extends Controller
             throw $th;
         }
     }
+    public function listapp(Request $request)
+    {
+        try {
+            $orders = (new \App\Services\Dealer\Listservices())->listApp($request);
+            return $this->successResponse(
+                $orders['data'],
+                'Order list',
+                200,
+                $orders['meta']
+            );
+        } catch (\Throwable $th) {
+            throw $th;
+        }
+    }
     public function create(OrderCreateRequest $request)
     {
         try {

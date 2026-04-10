@@ -15,7 +15,7 @@ class LeadController extends Controller
 
     public function index()
     {
-     
+
         try {
             $result = $this->leadService->lead_list();
             return $this->successResponse(
@@ -29,7 +29,7 @@ class LeadController extends Controller
             throw $e;
         }
     }
-    
+
     public function view($leadId = null)
     {
         try {
@@ -43,6 +43,39 @@ class LeadController extends Controller
             throw $e;
         }
     }
+    public function appView($leadId = null)
+    {
+        try {
+            $result = $this->leadService->viewApp($leadId);
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function getLeadHistory($leadId = null, Request $request)
+    {
+        try {
+            $result = $this->leadService->getLeadHistory($leadId, $request->all());
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'Lead history fetched successfully.',
+                200,
+                $result['has_more']
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
+
 
     public function create(LeadRequest $request)
     {
@@ -62,11 +95,11 @@ class LeadController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
-   
-    public function update($leadId = null ,LeadRequest $request)
+
+    public function update($leadId = null, LeadRequest $request)
     {
         try {
-            $result = $this->leadService->update($leadId,$request->validated());
+            $result = $this->leadService->update($leadId, $request->validated());
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
@@ -102,5 +135,5 @@ class LeadController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
-    
+
 }

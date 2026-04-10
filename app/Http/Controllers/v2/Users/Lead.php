@@ -20,139 +20,130 @@ class Lead extends Controller
     {
         $this->service = $service;
     }
-    
-    public function update_shifting_schedule($visit_id  , LeadVisitRequest $request)
+
+    public function update_shifting_schedule($visit_id, LeadVisitRequest $request)
     {
-        try
-        {
+        try {
             $data = $request->validated();
-            $updateService = $this->service->update($visit_id , $data);
+            $updateService = $this->service->update($visit_id, $data);
             return $this->successResponse(
                 [],
                 $updateService['message'] ?? "request successfully execute.",
                 201
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
 
 
-    
-    
+
+
     public function create_visits(LeadVisitRequest $request)
     {
         try {
             $validated = $request->validated();
-    
-            /*
-             |---------------------------------------
-             | Normalize data
-             |---------------------------------------
-             | Agar single object aaya → array bana do
-             */
+
             if (isset($validated[0]) === false) {
                 $validated = [$validated];
             }
-    
+
             $result = [];
-    
             foreach ($validated as $visitData) {
-                $result[] = $this->service->createAgentVisit($visitData);
+                $result[] = $this->service->createVisit($visitData);
             }
-    
+            
+
             return $this->successResponse(
                 $result,
                 "Visit(s) created successfully.",
                 201
             );
-    
         } catch (\Exception $e) {
             throw $e;
         }
     }
 
-      public function contact_type($type, Request $request)
+    public function contact_type($type, Request $request)
     {
-          try {
+        try {
             $data = DB::table('companies')->select('id', 'owner_name')->where('company_type', $type)->get();
-            $result = [];   
+            $result = [];
 
-            $result['data'] =$data ?? [];
-            $result['message'] =  'Stats fetch successfully';
+            $result['data'] = $data ?? [];
+            $result['message'] = 'Stats fetch successfully';
 
-          
+
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
                 200
             );
         } catch (\Exception $e) {
-             throw $e;
+            throw $e;
         }
     }
-    
-       public function visitstatus(Request $request)
+
+    public function visitstatus(Request $request)
     {
-    
-          try {
+
+        try {
             $data = DB::table('visit_schedules_status')->select('id', 'status_name')->get();
-            $result = [];   
+            $result = [];
 
-            $result['data'] =$data ?? [];
-            $result['message'] =  'Stats fetch successfully';
+            $result['data'] = $data ?? [];
+            $result['message'] = 'Stats fetch successfully';
 
-          
+
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',
                 200
             );
         } catch (\Exception $e) {
-             throw $e;
+            throw $e;
         }
     }
-    
-        public function lead_stats(Request $request)
-        {
 
-            try {
-                $userId = auth()->id();
-                // Pending leads: status 'new'
-                $pendingLeads = DB::table('leads')
-                    ->where('agent_id', $userId)
-                    ->where('lead_status', 'new')
-                    ->count();
+    public function lead_stats(Request $request)
+    {
 
-                // Complete leads: status 'won'
-                $completeLeads = DB::table('leads')
-                    ->where('agent_id', $userId)
-                    ->where('lead_status', 'won')
-                    ->count();
+        try {
+            $userId = auth()->id();
+            // Pending leads: status 'new'
+            $pendingLeads = DB::table('leads')
+                ->where('agent_id', $userId)
+                ->where('lead_status', 'new')
+                ->count();
 
-                // Total leads: both
-                $totalLeads = DB::table('leads')
-                    ->where('agent_id', $userId)
-                    ->whereIn('lead_status', ['new', 'won'])
-                    ->count();
+            // Complete leads: status 'won'
+            $completeLeads = DB::table('leads')
+                ->where('agent_id', $userId)
+                ->where('lead_status', 'won')
+                ->count();
 
-                $result = [
-                    'pending_leads' => $pendingLeads,
-                    'complete_leads' => $completeLeads,
-                    'total_leads' => $totalLeads,
-                ];
-                $message = 'Stats fetch successfully';
+            // Total leads: both
+            $totalLeads = DB::table('leads')
+                ->where('agent_id', $userId)
+                ->whereIn('lead_status', ['new', 'won'])
+                ->count();
 
-                return $this->successResponse(
-                    $result,
-                    $message,
-                    200
-                );
-            } catch (\Exception $e) {
-                throw $e;
-            }
+            $result = [
+                'pending_leads' => $pendingLeads,
+                'complete_leads' => $completeLeads,
+                'total_leads' => $totalLeads,
+            ];
+            $message = 'Stats fetch successfully';
+
+            return $this->successResponse(
+                $result,
+                $message,
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
         }
-    
-    
+    }
+
+
 }

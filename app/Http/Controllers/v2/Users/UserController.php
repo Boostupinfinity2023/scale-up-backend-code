@@ -125,7 +125,8 @@ class UserController extends Controller
     {
         try
         {
-            $shift_visit = $this->service->visits();
+            $shift_visit = $this->service->app_visit_list();
+            // $shift_visit = $this->service->visits();
             return $this->successResponse(
                 $shift_visit['data'] ?? [],
                 $shift_visit['message'] ?? "visit shift record successfully fetch",

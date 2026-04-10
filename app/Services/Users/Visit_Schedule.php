@@ -103,6 +103,7 @@ class Visit_Schedule
                 'visit_id' => $visit->id
             ];
         } catch (\Exception $e) {
+            dd($e);
             DB::rollBack();
             throw $e;
         }
@@ -140,17 +141,17 @@ class Visit_Schedule
         }
     }
 
-    public function createAgentVisit(array $data)
+    public function createAgentVisit(array $data, $Visit_requirement = true)
     {
         DB::beginTransaction();
-
         try {
             $visit = $this->module::create([
-                'user_id'             =>  auth()->id(),
+                'user_id'             => $data['user_id'],
                 'reference_type'      => $data['reference_type'],
+                'visit_type'          => $data['visit_type'],
                 'reference_id'        => $data['reference_id'],
-                'visit_mode'          => $data['visit_mode'],
-                'purpose'             => $data['purpose'],
+                'visit_mode'          => $data['visit_mode']  ?? 'visit',
+                'purpose'             => $data['purpose'] ?? 'Lead Visit',
                 'location'            => $data['location'] ?? null,
                 'followup_date_from'  => $data['followup_date_from'],
                 'followup_date_to'    => $data['followup_date_to'],
@@ -160,16 +161,109 @@ class Visit_Schedule
                 'created_by'          => auth()->id(),
             ]);
 
+            if ($data['reference_type'] === 'lead') {
+                $leadLogService = new LeadLogService();
+                $leadLogService->createLog(
+                    $data['reference_id'],
+                    'visit_created',
+                    $visit->id,
+                    auth()->id()
+                );
+            }
+
+            if (!empty($data['remarks'])) {
+                $this->createComment(
+                    [
+                        'source_type' => 'visit',
+                        'parent_id' => null,
+                        'comment' => $data['remarks'],
+                        'user_id' => auth()->id(),
+                    ],
+                    $visit->id
+                );
+            }
+
+
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([
-                        'requirement'   => $req['requirement'],
+                        'requirement'   => 'TATA Tiscon 550SD',
                         'quantity'      => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
-                        'source_type'   => $req['source_type'],
-                        'source_id'     => $visit->id,
+                        'source_type'   => $req['source_type'] ?? 'visit',
+                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'assign_dealer' => $data['assign_dealer'] ?? null,
                         'created_by'    => auth()->id(),
-                        'status'        => 'open',
+                        'status'        => 'pending',
+                    ]);
+                }
+            }
+            DB::commit();
+
+            return [
+                'status'  => 'success',
+                'message' => 'Visit successfully added.',
+                'visit_id' => $visit->id
+            ];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+    public function createVisitsAGENT(array $data, $Visit_requirement = true)
+     {
+        DB::beginTransaction();
+        try {
+            $visit = $this->module::create([
+                'user_id'             => $data['user_id'],
+                'reference_type'      => $data['reference_type'],
+                'visit_type'          => $data['visit_type'],
+                'reference_id'        => $data['reference_id'],
+                'visit_mode'          => $data['visit_mode']  ?? 'visit',
+                'purpose'             => $data['purpose'] ?? 'Lead Visit',
+                'location'            => $data['location'] ?? null,
+                'followup_date_from'  => $data['followup_date_from'],
+                'followup_date_to'    => $data['followup_date_to'],
+                'time'                => $data['time'],
+                'status'              => $data['status'],
+                'priority'            => $data['priority'],
+                'created_by'          => auth()->id(),
+            ]);
+
+            if ($data['reference_type'] === 'lead') {
+                $leadLogService = new LeadLogService();
+                $leadLogService->createLog(
+                    $data['reference_id'],
+                    'visit_created',
+                    $visit->id,
+                    auth()->id()
+                );
+            }
+
+            if (!empty($data['remarks'])) {
+                $this->createComment(
+                    [
+                        'source_type' => 'visit',
+                        'parent_id' => null,
+                        'comment' => $data['remarks'],
+                        'user_id' => auth()->id(),
+                    ],
+                    $visit->id
+                );
+            }
+
+
+            if (!empty($data['requirement']) && is_array($data['requirement'])) {
+                foreach ($data['requirement'] as $req) {
+                    Visit_requirement::create([
+                        'requirement'   => 'TATA Tiscon 550SD',
+                        'quantity'      => $req['quantity'],
+                        'quantity_type' => $req['quantity_type'],
+                        'source_type'   => $req['source_type'] ?? 'visit',
+                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'assign_dealer' => $data['assign_dealer'] ?? null,
+                        'created_by'    => auth()->id(),
+                        'status'        => 'pending',
                     ]);
                 }
             }

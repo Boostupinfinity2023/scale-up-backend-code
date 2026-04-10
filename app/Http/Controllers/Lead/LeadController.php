@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Lead\LeadCreateRequest;
 use App\Http\Requests\Lead\LeadUpdateRequest;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class LeadController extends Controller
 {
@@ -68,24 +69,34 @@ class LeadController extends Controller
 
 
 
-    public function create(LeadCreateRequest $request)
-    {
-        try {
-            $result = $this->leadService->create($request->validated());
-            return $this->successResponse(
-                $result['data'] ?? [],
-                $result['message'] ?? 'No data found',
-                200
-            );
-        } catch (\Exception $e) {
-            $code = $e->getCode();
-            if ($code < 100 || $code > 599) {
-                $code = 500;
-            }
-            return $this->errorResponse($e->getMessage(), 500);
-        }
-    }
+public function create(LeadCreateRequest $request)
+{
+    try {
+        $result = $this->leadService->create($request->validated());
 
+        return $this->successResponse(
+            $result['data'] ?? [],
+            $result['message'] ?? 'No data found',
+            200
+        );
+
+    } catch (ValidationException $e) {
+
+        // ✅ THIS IS WHAT YOU NEED
+        return response()->json([
+            'success' => false,
+            'message' => 'Validation failed',
+            'errors' => $e->errors(), //  ALL FIELD ERRORS HERE
+        ], 422);
+
+    } catch (\Exception $e) {
+
+        return response()->json([
+            'success' => false,
+            'message' => $e->getMessage(),
+        ], 500);
+    }
+}
     public function update($leadId = null, LeadUpdateRequest $request)
     {
         try {

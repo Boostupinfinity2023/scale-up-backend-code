@@ -30,4 +30,17 @@ class ListController extends Controller
             throw $e;
         }
     }
+    public function visitCommentinfo($visit_id)
+    {
+        try {
+            $visit = $this->service->visit_comment_info($visit_id);
+            return $this->successResponse(
+                $visit['data'] ?? [],
+                $visit['message'] ?? 'No data found',
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 }

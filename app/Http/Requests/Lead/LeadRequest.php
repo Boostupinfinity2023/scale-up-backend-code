@@ -29,21 +29,55 @@ class LeadRequest extends FormRequest
         return [
             'customer_name' => $isUpdate ? 'sometimes|string|min:2|max:50' : 'required|string|min:2|max:50',
             'phone_number' => $isUpdate ? 'sometimes|string|min:8|max:15' : 'required|string|min:8|max:15',
-            'alternate_phone' => 'nullable|string|min:8|max:15',
-            'requirement' => 'required|string|min:2|max:500',
-            'address' => 'required|string|min:2|max:500',
-            'quantity' => 'required|string|min:1|max:300',
-            'assign_to' => 'required|min:1',
             'email' => $isUpdate ? 'sometimes|email|max:255' : 'required|email|max:255',
-            'landmark_sector_locality' => 'required|string|min:2|max:255',
-            'region' => 'required|string|min:2|max:255',
-            'pin_code' => 'required|string|min:6|max:6',
-            'interaction_type'=>'sometimes|string',
-            'stage_of_construction'=>'sometimes|string',
-            'requirement'=>'sometimes|string',
-            'quantity'=>'sometimes|string',
-            'region_type'=>'sometimes|string',
-            'lead_source_type'=>'sometimes|string',
+            'address' => 'required|string|min:2|max:500',
+
+            'pin_code' => 'required|string|max:10',
+            'state' => 'required|string|max:100',
+            'district' => 'required|string|max:100',
+            'taluka' => 'required|string|max:100',
+
+            'interaction_type' => 'required|in:Visit,Online',
+
+            'stage_of_construction' => 'sometimes|string',
+            'lead_status' => 'required|in:open,won,lost',
+            'client_interest' => 'required|in:hot,warm,cold',
+
+            // Deal Volume
+            'deal_quantity' => 'nullable|numeric',
+            'deal_unit' => 'nullable|string',
+
+            // Immediate Requirement
+            'immediate_quantity' => 'nullable|numeric',
+            'immediate_unit' => 'nullable|string',
+
+            'agent_id' => 'required|exists:users,id',
+            'assign_dealer' => 'required|exists:companies,id',
+
+            'lead_source_type' => 'required|in:Dealer,Architect,Mason,Own',
+            'lead_source_id' => 'nullable|exists:companies,id',
+
+            // Remarks
+            'remarks' => 'nullable|string',
+
+            // Purchase Date
+            'expected_purchase_date' => 'nullable|date',
+            'date_of_visit' => 'required|date',
+
+            // 'alternate_phone' => 'nullable|string|min:8|max:15',
+            // 'requirement' => 'required|string|min:2|max:500',
+            // 'quantity' => 'required|string|min:1|max:300',
+            // 'assign_to' => 'required|min:1',
+            // 'landmark_sector_locality' => 'required|string|min:2|max:255',
+            // 'region' => 'required|string|min:2|max:255',
+
+
+            // Finance
+            'consumer_finance' => 'nullable|in:yes,no',
+
+            // Image
+            'image' => 'nullable|array',
+            'image.*' => 'string|max:255',
         ];
     }
     /**

@@ -15,15 +15,15 @@ class LeadService
     public function index()
     {
         $filters = request()->post('filter');
-        $view    = request()->get('view');
+        $view = request()->get('view');
 
         if ($view === 'kpi') {
             return [
-                'status'  => 'success',
+                'status' => 'success',
                 'message' => 'lead fetch successfully.',
-                'data'    => [],
-                'meta'    => [],
-                'kpi'     => (new kpi)->leads(),
+                'data' => [],
+                'meta' => [],
+                'kpi' => (new kpi)->leads(),
             ];
         }
 
@@ -191,7 +191,7 @@ class LeadService
 
         // ── Pagination ──────────────────────────────────────────────────────────
         $limit = (int) (request()->get('limit') ?? 10);
-        $page  = (int) (request()->get('page') ?? 1);
+        $page = (int) (request()->get('page') ?? 1);
 
         $total = (clone $query)->count();
 
@@ -202,14 +202,14 @@ class LeadService
             ->get();
 
         return [
-            'status'  => 'success',
+            'status' => 'success',
             'message' => 'lead fetch successfully.',
-            'data'    => $results,
-            'meta'    => [
-                'total'       => $total,
+            'data' => $results,
+            'meta' => [
+                'total' => $total,
                 'active_page' => $page,
-                'limit'       => $limit,
-                'pages'       => (int) ceil($total / $limit),
+                'limit' => $limit,
+                'pages' => (int) ceil($total / $limit),
             ],
         ];
     }
@@ -219,13 +219,13 @@ class LeadService
         $status = request()->get("status");
 
         $filters = request()->post("filter");
-        $view = request()->get('view') ??  null;
+        $view = request()->get('view') ?? null;
         if ($view === 'kpi') {
             return [
                 'status' => 'success',
                 'message' => 'lead fetch successfully.',
-                'data' =>  [],
-                'meta' =>  [],
+                'data' => [],
+                'meta' => [],
                 'kpi' => (new kpi)->leads(),
             ];
         }
@@ -250,7 +250,7 @@ class LeadService
             $lead_table = (new \App\Services\Global_Service\table())->getTableData(
                 [
                     "table" => "leads",
-                    "select" => ["leads.*", "users.user_name as responsive_person_name",  "users.email as responsive_person_email"],
+                    "select" => ["leads.*", "users.user_name as responsive_person_name", "users.email as responsive_person_email"],
                     'joins' => [
                         [
                             'type' => 'left',
@@ -667,7 +667,79 @@ class LeadService
             'data' => $responseData,
         ];
     }
+    public function viewApp($leadId)
+    {
+        /* ================= LEAD ================= */
+        $query = DB::table('leads')
+            ->leftJoin('users', 'leads.agent_id', '=', 'users.id')
+            ->leftJoin('companies', 'leads.assign_dealer', '=', 'companies.id')
+            ->select(
+                'leads.*',
+                'users.user_name as agent_name',
+                'users.email as agent_email',
+                'companies.owner_name as dealer_name',
+                'companies.email as dealer_email',
+                'companies.phone as dealer_phone'
+            )
+            ->where('leads.id', $leadId);
 
+        // lead_source_type
+        $leadType = DB::table('leads')
+            ->where('id', $leadId)
+            ->value('lead_source_type');
+
+        if ($leadType != 'own') {
+            $query->leftJoin('companies as lead_source', 'leads.lead_source_id', '=', 'lead_source.id')
+                ->addSelect(
+                    'lead_source.owner_name as lead_source_name',
+                    'lead_source.email as lead_source_email',
+                    'lead_source.phone as lead_source_phone'
+                );
+        }
+
+        $responseData = $query->first();
+
+        /* ================= NULL SAFETY ================= */
+        if (!$responseData) {
+            return [
+                'success' => false,
+                'message' => 'Lead not found',
+                'data' => null,
+            ];
+        }
+
+        /* ================= IMAGES ================= */
+        $responseData->lead_images = DB::table('lead_images')
+            ->leftJoin('users', 'lead_images.uploaded_by', '=', 'users.id')
+            ->where('lead_id', $leadId)
+            ->select('lead_images.*', 'users.user_name as uploaded_by_name')
+            ->get();
+
+        /* ================= VISITS ================= */
+        $visits = DB::table('visit_schedules')
+            ->where('reference_type', 'lead')
+            ->where('reference_id', $leadId)
+            ->orderBy('id', 'desc') // optional (latest first)
+            ->get();
+
+        /* ================= REQUIREMENTS PER VISIT ================= */
+        $responseData->visits = $visits->map(function ($visit) {
+
+            $visit->requirements = DB::table('requirement_bucket')
+                ->where('source_type', 'visit')
+                ->where('source_id', $visit->id) //  correct mapping
+                ->get();
+
+            return $visit;
+        });
+
+        /* ================= RESPONSE ================= */
+        return [
+            'success' => true,
+            'message' => 'Lead data fetched successfully.',
+            'data' => $responseData,
+        ];
+    }
     public function create($data)
     {
         DB::beginTransaction();

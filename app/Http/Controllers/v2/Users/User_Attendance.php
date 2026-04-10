@@ -34,6 +34,22 @@ class User_Attendance extends Controller
            throw $e;
         }
     }
+    function AppAttendanceindex()
+    {
+        try
+        {
+            $Attendance_list = $this->service->AppAttendanceList();
+            return $this->successResponse(
+                $Attendance_list['data'] ?? [],
+                $Attendance_list['message'] ?? "AttendanceList record successfully fetch",
+                200,
+                isset($Attendance_list['meta']) ? $Attendance_list['meta'] : [],
+                isset($Attendance_list['kpi']) ? $Attendance_list['kpi'] : []
+            );
+        }catch (\Exception $e) {
+           throw $e;
+        }
+    }
 
     public function attendance_mark(Attendance_Request $req)
     {

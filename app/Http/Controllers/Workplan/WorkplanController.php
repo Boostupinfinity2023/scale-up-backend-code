@@ -75,9 +75,9 @@ class WorkplanController extends Controller
                 foreach ($entry['date'] as $date) {
                     $data = [
                         'user_id' => $entry['user_id'],
-                        'state'   => $entry['state'],
-                        'city'    => $entry['city'],
-                        'date'    => $date,
+                        'state' => $entry['state'],
+                        'city' => $entry['city'],
+                        'date' => $date,
                     ];
                     $result[] = $this->workplanService->create($data);
                 }
@@ -94,7 +94,23 @@ class WorkplanController extends Controller
     }
 
 
-    public function getUserWorkPlans(int $userId, Request $request)
+    public function getUserWorkPlans(Request $request)
+    {
+        try {
+            $plans = $this->workplanService->getAppUserWorkPlans($request);
+
+            return $this->successResponse(
+                $plans['data'],
+                'Work plans fetched successfully',
+                200,
+                $plans['meta']
+            );
+        } catch (\Throwable $th) {
+            throw $th;
+        }
+
+    }
+    public function getAppUserWorkPlans(int $userId, Request $request)
     {
         $perPage = $request->input('limit', 10);
 

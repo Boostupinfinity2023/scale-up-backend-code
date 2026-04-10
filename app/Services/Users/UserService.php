@@ -581,6 +581,167 @@ class UserService
         }
     }
 
+     function app_visit_list()
+    {
+        try {
+            $userId = (int)request()->get("user_id") ?? NULL;
+            $filters = request()->post("filter");
+            $view = request()->get('view') ??  null;
+            if ($view === 'kpi') {
+                return [
+                    'status' => 'success',
+                    'message' => 'visit fetch successfully.',
+                    'data' =>  [],
+                    'meta' =>  [],
+                    'kpi' => (new kpi)->visits(),
+                ];
+            }
+            $cleanFilters = array_filter(
+                [
+                    "visit_schedules.id" => $filters["id"] ?? null,
+                    "visit_schedules.location" => $filters["location"] ?? null,
+                    "visit_schedules.reference_id" => $filters["source_id"] ?? null,
+                    "visit_schedules.visit_type" => $filters["visit_type"] ?? null,
+                    "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
+                    "visit_schedules.reference_type" => $filters["visit_entries_type"] ?? null,
+                    "visit_schedules.priority" => $filters["priority"] ?? null,
+                    "visit_schedules.followup_date_from" =>
+                    !empty($filters["dateRange"]["from"])
+                        ? [">=" => $filters["dateRange"]["from"]]
+                        : null,
+                    "visit_schedules.followup_date_to" =>
+                    !empty($filters["dateRange"]["to"])
+                        ? ["<=" => $filters["dateRange"]["to"]]
+                        : null,
+                ],
+                function ($value) {
+                    if ($value === null || $value === "") {
+                        return false;
+                    }
+                    if (
+                        is_array($value) &&
+                        isset($value["like"]) &&
+                        empty($value["like"])
+                    ) {
+                        return false;
+                    }
+                    return true;
+                }
+            );
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'visit_schedules',
+                'select' => [
+                    'visit_schedules.id',
+                    'visit_schedules.purpose',
+                    'visit_schedules.location',
+                    'visit_schedules.reference_id',
+                    'visit_schedules.visit_type',
+                    'visit_schedules.reference_type',
+                    'visit_schedules.user_id',
+                    'visit_schedules.status',
+                    'visit_schedules.visit_mode',
+                    'visit_schedules.priority',
+                    'visit_schedules.followup_date_from',
+                    'visit_schedules.followup_date_to',
+                    'visit_schedules.time',
+                    'visit_schedules.created_at',
+
+                    DB::raw("
+                        CASE 
+                            WHEN visit_schedules.reference_type = 'company' 
+                                THEN companies.owner_name
+                            WHEN visit_schedules.reference_type = 'lead' 
+                                THEN leads.customer_name
+                            ELSE NULL
+                            END AS customer_name
+                        "),
+
+                    'visit_schedules_status.text_color',
+                    'visit_schedules_status.bg_color',
+                    'visit_schedules_status.status_name as visit_status',
+
+                    'users.user_name as assigned_person_name',
+                    'users.email as assigned_person_email',
+
+                    DB::raw('COUNT(requirement_bucket.id) as total_requirement'),
+                ],
+
+                'joins' => [
+                    [
+                        'type' => 'left',
+                        'table' => 'requirement_bucket',
+                        'on' => ['requirement_bucket.source_type', '=', DB::raw("'visit'")],
+                        'additional_on' => [
+                            ['requirement_bucket.source_id', '=', 'visit_schedules.id']
+                        ]
+                    ],
+
+                    [
+                        'type' => 'left',
+                        'table' => 'visit_schedules_status',
+                        'on' => ['visit_schedules_status.id', '=', 'visit_schedules.status'],
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'users',
+                        'on' => ['users.id', '=', 'visit_schedules.user_id'],
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'leads',
+                        'on' => ['leads.id', '=', 'visit_schedules.reference_id'],
+                        'where' => [
+                            ['visit_schedules.reference_type', '=', 'lead']
+                        ]
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'companies',
+                        'on' => ['visit_schedules.reference_type', '=', DB::raw("'company'")],
+                        'additional_on' => [
+                            ['visit_schedules.reference_id', '=', 'companies.id']
+                        ]
+                    ]
+                ],
+                'filters' => $cleanFilters,
+                'group_by' => [
+                    'visit_schedules.id',
+                    'visit_schedules.purpose',
+                    'visit_schedules.location',
+                    'visit_schedules.reference_id',
+                    'visit_schedules.visit_type',
+                    'visit_schedules.reference_type',
+                    'visit_schedules.user_id',
+                    'visit_schedules.status',
+                    'visit_schedules.visit_mode',
+                    'visit_schedules.priority',
+                    'visit_schedules.followup_date_from',
+                    'visit_schedules.followup_date_to',
+                    'visit_schedules.time',
+                    'visit_schedules.created_at',
+                    'visit_schedules_status.text_color',
+                    'visit_schedules_status.bg_color',
+                    'visit_schedules_status.status_name',
+                    'users.user_name',
+                    'users.email',
+                    'companies.owner_name',
+                    'leads.customer_name'
+                ],
+                'custom_query' => function ($query) use ($filters) {
+                    $query->where('visit_schedules.user_id', auth()->id());
+                    return $query;
+                }
+            ]);
+            return [
+                'status' => 'success',
+                'message' => 'record fetch successfully.',
+                'data' => $list['data'] ?? [],
+                'meta' => $list['meta'] ?? []
+            ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 
     public function information($user_id = null)
     {

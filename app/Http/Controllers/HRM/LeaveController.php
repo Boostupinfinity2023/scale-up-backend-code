@@ -28,6 +28,20 @@ class LeaveController extends Controller
             throw $e;
         }
     }
+    public function Applist(Request $request)
+    {
+        try {
+            $leave =  $this->leaveServices->listApp($request);
+            return $this->successResponse(
+                $leave['data'],
+                'Leave list',
+                200,
+                $leave['meta']
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 
     public function create(LeaveRequest $request)
     {

@@ -17,35 +17,48 @@ class LeadVisitRequest extends FormRequest
         return true;
     }
 
-    public function rules()
+   public function rules(): array
     {
-        $id = $this->route('id');
+        return [
 
-        /*
-        |--------------------------------------------------------------------------
-        | EDIT (Single Object)
-        |--------------------------------------------------------------------------
-        */
-        if ($id) {
-            $this->validateId($id);
-            return $this->singleVisitRules();
-        }
+            // Customer Details
+            "user_id" => "required|integer",
+            'visit_type' => 'required|string|in:visit,Re-Visit',
+            'reference_type' => 'required|string|in:Dealer,Architect,Mason,lead',
+            'reference_id' => 'required|integer',
+            'location' => 'required|string',
+            'assign_dealer' => [
+                'nullable',
+                'integer',
+                'required_if:reference_type,lead',
+            ],
+            'followup_date_from' => 'required|date',
+            'followup_date_to' => 'required|date',
+            'time' => 'nullable|string',
+            'status' => 'required|integer',
+            'priority' => 'required|string',
+            'remarks' => 'nullable|string',
 
-        /*
-        |--------------------------------------------------------------------------
-        | CREATE
-        | Detect Single vs Multiple payload
-        |--------------------------------------------------------------------------
-        */
-        $input = $this->all();
+            'requirement' => [
+                'nullable',
+                'array',
+                'required_if:reference_type,lead',
+            ],
 
-        // Numeric index means array of objects
-        if (is_array($input) && array_key_exists(0, $input)) {
-            return $this->multipleVisitRules();
-        }
+            'requirement.*.quantity' => [
+                'nullable',
+                'string',
+                'max:100',
+                'required_if:reference_type,lead',
+            ],
 
-        // Otherwise single object
-        return $this->singleVisitRules();
+            'requirement.*.quantity_type' => [
+                'nullable',
+                'string',
+                'max:50',
+                'required_if:reference_type,lead',
+            ],
+        ];
     }
 
     private function singleVisitRules(): array
