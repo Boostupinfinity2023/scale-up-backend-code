@@ -23,6 +23,7 @@ use App\Http\Controllers\Dealer\OrderController;
 use App\Http\Controllers\Workplan\WorkplanController;
 use App\Http\Controllers\Workplan\WorkplanChangeRequestController;
 use App\Http\Controllers\Visit\ListController;
+use App\Http\Controllers\Notifications\NotificationFeedController;
 
 Route::prefix('v2')->group(function () {
     Route::post('auth/register', [Registration::class, 'registerUser']);
@@ -118,5 +119,8 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::post('/requirement/create', [\App\Http\Controllers\Requirement\Requirement::class, 'Create']);
     Route::put('/requirement/status/{id}', [\App\Http\Controllers\Requirement\Requirement::class, 'update_requirement_status']);
+
+
+    Route::get('/notifications/feed', [NotificationFeedController::class, 'index']);
 
 });
