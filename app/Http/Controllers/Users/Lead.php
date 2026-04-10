@@ -70,6 +70,7 @@ class Lead extends Controller
                 201
             );
         } catch (\Exception $e) {
+            // dd($e);
             throw $e;
         }
     }

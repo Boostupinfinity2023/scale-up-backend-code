@@ -284,7 +284,7 @@ class LeadService
     public function getLeadHistory($leadId, $request)
     {
         $limit = $request['limit'] ?? 2;
-        $page  = $request['page'] ?? 1;
+        $page = $request['page'] ?? 1;
         $offset = ($page - 1) * $limit;
         $fetchLimit = $limit + 1;
 
@@ -658,9 +658,9 @@ class LeadService
 
                 if ($requirement) {
                     $history[] = [
-                        'type'       => 'requirement',
+                        'type' => 'requirement',
                         'created_at' => $log->created_at,
-                        'data'       => $requirement
+                        'data' => $requirement
                     ];
                 }
             }
@@ -691,6 +691,425 @@ class LeadService
         return [
             'data' => $history,
             'has_more' => $hasMore,
+        ];
+    }
+    public function getLeadappHistory($leadId, $request)
+    {
+        $limit = $request['limit'] ?? 2;
+        $page = $request['page'] ?? 1;
+        $offset = ($page - 1) * $limit;
+        $fetchLimit = $limit + 1;
+
+        $type = $request['type'] ?? 'all';
+        $fromDate = $request['from_date'] ?? null;
+        $toDate = $request['to_date'] ?? null;
+
+
+        /* ================= REQUIREMENT ONLY ================= */
+        if ($type === 'requirement') {
+
+            $status = $request['status'] ?? null;
+
+            $visitIds = DB::table('visit_schedules')
+                ->where('reference_type', 'lead')
+                ->where('reference_id', $leadId)
+                ->pluck('id')
+                ->toArray();
+
+            if (empty($visitIds)) {
+                return [
+                    'data' => [],
+                    'has_more' => false
+                ];
+            }
+
+            $query = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->where(function ($q) use ($visitIds, $leadId) {
+                    $q->where(function ($sub) use ($visitIds) {
+                        $sub->where('requirement_bucket.source_type', 'visit')
+                            ->whereIn('requirement_bucket.source_id', $visitIds);
+                    })
+                        ->orWhere(function ($sub) use ($leadId) {
+                            $sub->where('requirement_bucket.source_type', 'lead')
+                                ->where('requirement_bucket.source_id', $leadId);
+                        });
+                });
+
+            // 🔹 DATE FILTER
+            if (!empty($fromDate) && !empty($toDate)) {
+                $query->whereBetween('requirement_bucket.created_at', [
+                    $fromDate . ' 00:00:00',
+                    $toDate . ' 23:59:59'
+                ]);
+            } elseif (!empty($fromDate)) {
+                $query->whereDate('requirement_bucket.created_at', '>=', $fromDate);
+            } elseif (!empty($toDate)) {
+                $query->whereDate('requirement_bucket.created_at', '<=', $toDate);
+            }
+
+            if (!empty($status)) {
+                $query->where('requirement_bucket.status', $status);
+            }
+
+            $requirements = $query
+                ->orderByDesc('requirement_bucket.created_at')
+                ->offset($offset)
+                ->limit($fetchLimit)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_type',
+                    'requirement_bucket.source_id as visit_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'requirement_bucket.created_at',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get();
+
+            $hasMore = $requirements->count() > $limit;
+            $requirements = $requirements->take($limit)->values();
+
+            $history = [];
+
+            foreach ($requirements as $req) {
+                $history[] = [
+                    'type' => 'requirement',
+                    'created_at' => $req->created_at,
+                    'data' => $req
+                ];
+            }
+
+            return [
+                'data' => $history,
+                'has_more' => $hasMore
+            ];
+        }
+
+        /* ================= GET LOGS ================= */
+        $logsQuery = DB::table('lead_logs')
+            ->where('lead_id', $leadId);
+
+        if ($type === 'visit') {
+            $logsQuery->where('type', 'visit_created');
+        }
+
+        if ($type === 'Re-Visit') {
+            $logsQuery->where('type', 'visit_created');
+        }
+
+        if ($type === 'comment') {
+            $logsQuery->where('type', 'comment_added');
+        }
+
+        if ($type === 'requirement') {
+            $logsQuery->where('type', 'requirement_added');
+        }
+
+        // 🔹 DATE FILTER
+        if (!empty($fromDate) && !empty($toDate)) {
+            $logsQuery->whereBetween('created_at', [
+                $fromDate . ' 00:00:00',
+                $toDate . ' 23:59:59'
+            ]);
+        } elseif (!empty($fromDate)) {
+            $logsQuery->whereDate('created_at', '>=', $fromDate);
+        } elseif (!empty($toDate)) {
+            $logsQuery->whereDate('created_at', '<=', $toDate);
+        }
+
+        $logs = $logsQuery
+            ->orderByDesc('created_at')
+            ->offset($offset)
+            ->limit($fetchLimit)
+            ->get();
+
+        $hasMore = $logs->count() > $limit;
+        $logs = $logs->take($limit)->values();
+
+        /* ================= COLLECT IDS ================= */
+        $visitIds = [];
+        $commentIds = [];
+        $requirementIds = []; // 👈 ADDED
+
+        foreach ($logs as $log) {
+            if ($log->type === 'visit_created') {
+                $visitIds[] = $log->reference_id;
+            }
+            if ($log->type === 'comment_added') {
+                $commentIds[] = $log->reference_id;
+            }
+            if ($log->type === 'requirement_added') { // 👈 ADDED
+                $requirementIds[] = $log->reference_id;
+            }
+        }
+
+        /* ================= VISIT NUMBER ================= */
+        $visitsWithNumber = collect();
+
+        if (!empty($visitIds)) {
+            $visitsWithNumber = DB::table('visit_schedules as v1')
+                ->select(
+                    'v1.id',
+                    DB::raw('(
+            SELECT COUNT(*)
+            FROM visit_schedules v2
+            WHERE v2.reference_type = "lead"
+            AND v2.reference_id = ' . $leadId . '
+            AND v2.created_at <= v1.created_at
+        ) as visit_number')
+                )
+                ->where('v1.reference_type', 'lead')
+                ->where('v1.reference_id', $leadId)
+                ->get()
+                ->keyBy('id');
+        }
+
+        /* ================= FETCH VISITS ================= */
+        $visits = collect();
+
+        if (!empty($visitIds)) {
+            $visitsQuery = DB::table('visit_schedules')
+                ->leftJoin('users', 'visit_schedules.user_id', '=', 'users.id')
+                ->whereIn('visit_schedules.id', $visitIds);
+
+            if (!empty($type) && in_array($type, ['Re-Visit', 'visit'])) {
+                $visitsQuery->where('visit_schedules.visit_type', $type);
+            }
+
+            $visits = $visitsQuery->select(
+                'visit_schedules.id',
+                'visit_schedules.reference_type',
+                'visit_schedules.visit_type',
+                'visit_schedules.location',
+                'visit_schedules.followup_date_from',
+                'visit_schedules.time',
+                'visit_schedules.priority',
+                'users.user_name as assigned_to'
+            )
+                ->get()
+                ->keyBy('id');
+        }
+
+        /* ================= VISIT REQUIREMENTS ================= */
+        $visitRequirements = collect();
+
+        if (!empty($visitIds)) {
+            $visitRequirements = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->where('requirement_bucket.source_type', 'visit')
+                ->whereIn('requirement_bucket.source_id', $visitIds)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get()
+                ->groupBy('source_id');
+        }
+
+        /* ================= DIRECT REQUIREMENTS (from logs) ================= */
+        $directRequirements = collect(); // 👈 ADDED
+
+        if (!empty($requirementIds)) {
+            $directRequirements = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->whereIn('requirement_bucket.id', $requirementIds)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_type',
+                    'requirement_bucket.source_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'requirement_bucket.created_at',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get()
+                ->keyBy('id');
+        }
+
+        /* ================= VISIT COMMENTS ================= */
+        $visitComments = collect();
+        $visitReplies = collect();
+
+        if (!empty($visitIds)) {
+
+            $visitComments = DB::table('lead_comments')
+                ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->where('lead_comments.source_type', 'visit')
+                ->whereIn('lead_comments.source_id', $visitIds)
+                ->whereNull('lead_comments.parent_id')
+                ->select(
+                    'lead_comments.id',
+                    'lead_comments.source_id',
+                    'lead_comments.comment',
+                    'lead_comments.created_at',
+                    'users.user_name as added_by_name'
+                )
+                ->get();
+
+            $visitCommentIds = $visitComments->pluck('id');
+
+            $visitReplies = DB::table('lead_comments')
+                ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->whereIn('lead_comments.parent_id', $visitCommentIds)
+                ->select(
+                    'lead_comments.id',
+                    'lead_comments.parent_id',
+                    'lead_comments.comment',
+                    'lead_comments.created_at',
+                    'users.user_name as added_by_name'
+                )
+                ->orderByDesc('lead_comments.created_at')
+                ->get()
+                ->groupBy('parent_id');
+
+            $visitComments = $visitComments->groupBy('source_id');
+
+            foreach ($visitComments as $vId => $comments) {
+                foreach ($comments as $comment) {
+                    $comment->replies = collect($visitReplies[$comment->id] ?? [])
+                        ->take(3)
+                        ->values();
+                }
+            }
+        }
+
+        /* ================= COMMENTS ================= */
+        $comments = collect();
+        $replies = collect();
+
+        if (!empty($commentIds)) {
+
+            $comments = DB::table('lead_comments')
+                ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->whereIn('lead_comments.id', $commentIds)
+                ->select(
+                    'lead_comments.id',
+                    'lead_comments.comment',
+                    'lead_comments.created_at',
+                    'users.user_name as added_by_name'
+                )
+                ->get()
+                ->keyBy('id');
+
+            $replies = DB::table('lead_comments')
+                ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->whereIn('lead_comments.parent_id', $commentIds)
+                ->select(
+                    'lead_comments.id',
+                    'lead_comments.parent_id',
+                    'lead_comments.comment',
+                    'lead_comments.created_at',
+                    'users.user_name as added_by_name'
+                )
+                ->orderByDesc('lead_comments.created_at')
+                ->get()
+                ->groupBy('parent_id');
+        }
+
+        /* ================= FINAL BUILD ================= */
+        $history = [];
+
+        foreach ($logs as $log) {
+
+            if ($log->type === 'visit_created') {
+                $visit = $visits[$log->reference_id] ?? null;
+
+                if ($visit) {
+
+                    $requirements = $visitRequirements[$visit->id] ?? [];
+
+                    // 🔥 REQUIREMENT FILTER
+                    if ($type === 'requirement' && empty($requirements)) {
+                        continue;
+                    }
+
+                    $history[] = [
+                        'type' => 'visit',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'visit' => $visit,
+                            'visit_number' => $visitsWithNumber[$visit->id]->visit_number ?? null,
+                            'requirements' => $requirements,
+                            'comments' => collect($visitComments[$visit->id] ?? [])->take(3)->values(),
+                        ]
+                    ];
+                }
+            }
+
+            if ($log->type === 'comment_added' && $type !== 'requirement') {
+                $comment = $comments[$log->reference_id] ?? null;
+
+                if ($comment) {
+                    $history[] = [
+                        'type' => 'comment',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'comment' => $comment,
+                            'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
+                        ]
+                    ];
+                }
+            }
+
+            // 👈 ADDED: requirement_added log handling
+            if ($log->type === 'requirement_added') {
+                $requirement = $directRequirements[$log->reference_id] ?? null;
+
+                if ($requirement) {
+                    $history[] = [
+                        'type' => 'requirement',
+                        'created_at' => $log->created_at,
+                        'data' => $requirement
+                    ];
+                }
+            }
+
+            if ($type === 'all') {
+                if ($log->type === 'lead_created') {
+                    $history[] = [
+                        'type' => 'lead_created',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'message' => 'Lead created'
+                        ]
+                    ];
+                }
+
+                if ($log->type === 'lead_status_updated') {
+                    $history[] = [
+                        'type' => 'lead_status_updated',
+                        'created_at' => $log->created_at,
+                        'data' => [
+                            'description' => $log->description
+                        ]
+                    ];
+                }
+            }
+        }
+        $totalLogs = $logsQuery->count();
+        $lastPage = ceil($totalLogs / $limit);
+
+        return [
+            'data' => $history,
+            'meta' => [
+                'current_page' => (int) $page,
+                'last_page' => (int) $lastPage,
+                'total' => (int) $totalLogs,
+                'has_more' => $hasMore
+            ]
         ];
     }
 

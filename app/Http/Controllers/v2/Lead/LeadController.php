@@ -75,7 +75,29 @@ class LeadController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
+    public function getLeadAppHistory($leadId = null, Request $request)
+    {
+        try {
+            $result = $this->leadService->getLeadappHistory($leadId, $request->all());
 
+            // We combine the 'data' and 'meta' into a single response body
+            // so that history.meta.last_page becomes accessible in React
+            return $this->successResponse(
+                [
+                    'list' => $result['data'] ?? [],
+                    'meta' => $result['meta'] ?? [] // This contains last_page, current_page, etc.
+                ],
+                $result['message'] ?? 'Lead history fetched successfully.',
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
 
     public function create(LeadRequest $request)
     {

@@ -24,7 +24,6 @@ use App\Http\Controllers\Workplan\WorkplanController;
 use App\Http\Controllers\Workplan\WorkplanChangeRequestController;
 use App\Http\Controllers\Visit\ListController;
 
-
 Route::prefix('v2')->group(function () {
     Route::post('auth/register', [Registration::class, 'registerUser']);
     Route::post('auth/login', [Login::class, 'loginUser']);
@@ -52,6 +51,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
     Route::put('/lead/update-status/{lead_id}', [LeadController::class, 'updateStatus']);
     Route::get('/lead/view/{lead_id}', [LeadController::class, 'appView']);
     Route::get('/lead/{lead_id}/history', [LeadController::class, 'getLeadHistory']);
+    Route::get('/lead/{lead_id}/history-all', [LeadController::class, 'getLeadAppHistory']);
     Route::post('/lead/{visit_id}/comments', [\App\Http\Controllers\Users\Lead::class, 'create_comment']);
 
     Route::get('/profile', [UserController::class, 'profile']);
@@ -115,5 +115,8 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::match(['GET', 'POST'], '/workplan/user', [WorkplanController::class, 'getUserWorkPlans']);
     Route::post('/workplan/change-request/{workPlanId}', [WorkplanChangeRequestController::class, 'storeAPP']);
+
+    Route::post('/requirement/create', [\App\Http\Controllers\Requirement\Requirement::class, 'Create']);
+    Route::put('/requirement/status/{id}', [\App\Http\Controllers\Requirement\Requirement::class, 'update_requirement_status']);
 
 });
