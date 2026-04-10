@@ -56,7 +56,7 @@ class LeadController extends Controller
                 $result['data'] ?? [],
                 $result['message'] ?? 'Lead history fetched successfully.',
                 200,
-                $result['has_more']
+                $result['has_more'] ?? null
             );
         } catch (\Exception $e) {
             $code = $e->getCode();

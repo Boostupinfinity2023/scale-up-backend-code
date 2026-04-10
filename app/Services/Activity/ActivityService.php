@@ -27,7 +27,9 @@ class ActivityService
             }
 
             /* ================= CREATE ACTIVITY ================= */
-            $data['created_by'] = auth()->id();
+            if (!isset($data['created_by']) || empty($data['created_by'])) {
+                $data['created_by'] = auth()->id();
+            }
             $activity = Activity::create($data);
 
             /* ================= DEALERS ================= */

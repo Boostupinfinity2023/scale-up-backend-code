@@ -5,11 +5,9 @@ namespace App\Services\Users;
 use App\Models\Users\Visit_Schedule as Visit_Schedule_module;
 use App\Models\Leads\LeadComment;
 use App\Models\Users\Visit_requirement;
-use App\Models\Users\Assigned_shift;
-use Carbon\Carbon;
-use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
 use App\Services\Lead\LeadLogService;
+use App\Services\Visit\VisitNotification;
 
 class Visit_Schedule
 {
@@ -67,6 +65,8 @@ class Visit_Schedule
                     auth()->id()
                 );
             }
+
+            app(VisitNotification::class)->create($visit);
 
             if (!empty($data['remarks'])) {
                 $this->createComment(

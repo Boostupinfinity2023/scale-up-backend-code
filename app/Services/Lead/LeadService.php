@@ -283,7 +283,9 @@ class LeadService
 
     public function getLeadHistory($leadId, $request)
     {
-        $limit = $request['limit'] ?? 20;
+        $limit = $request['limit'] ?? 2;
+        $page  = $request['page'] ?? 1;
+        $offset = ($page - 1) * $limit;
         $fetchLimit = $limit + 1;
 
         $type = $request['type'] ?? 'all';
@@ -293,6 +295,8 @@ class LeadService
 
         /* ================= REQUIREMENT ONLY ================= */
         if ($type === 'requirement') {
+
+            $status = $request['status'] ?? null;
 
             $visitIds = DB::table('visit_schedules')
                 ->where('reference_type', 'lead')
@@ -309,8 +313,16 @@ class LeadService
 
             $query = DB::table('requirement_bucket')
                 ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
-                ->where('requirement_bucket.source_type', 'visit')
-                ->whereIn('requirement_bucket.source_id', $visitIds);
+                ->where(function ($q) use ($visitIds, $leadId) {
+                    $q->where(function ($sub) use ($visitIds) {
+                        $sub->where('requirement_bucket.source_type', 'visit')
+                            ->whereIn('requirement_bucket.source_id', $visitIds);
+                    })
+                        ->orWhere(function ($sub) use ($leadId) {
+                            $sub->where('requirement_bucket.source_type', 'lead')
+                                ->where('requirement_bucket.source_id', $leadId);
+                        });
+                });
 
             // 🔹 DATE FILTER
             if (!empty($fromDate) && !empty($toDate)) {
@@ -324,11 +336,17 @@ class LeadService
                 $query->whereDate('requirement_bucket.created_at', '<=', $toDate);
             }
 
+            if (!empty($status)) {
+                $query->where('requirement_bucket.status', $status);
+            }
+
             $requirements = $query
                 ->orderByDesc('requirement_bucket.created_at')
+                ->offset($offset)
                 ->limit($fetchLimit)
                 ->select(
                     'requirement_bucket.id',
+                    'requirement_bucket.source_type',
                     'requirement_bucket.source_id as visit_id',
                     'requirement_bucket.quantity',
                     'requirement_bucket.quantity_type',
@@ -359,7 +377,6 @@ class LeadService
             ];
         }
 
-
         /* ================= GET LOGS ================= */
         $logsQuery = DB::table('lead_logs')
             ->where('lead_id', $leadId);
@@ -368,8 +385,16 @@ class LeadService
             $logsQuery->where('type', 'visit_created');
         }
 
+        if ($type === 'Re-Visit') {
+            $logsQuery->where('type', 'visit_created');
+        }
+
         if ($type === 'comment') {
             $logsQuery->where('type', 'comment_added');
+        }
+
+        if ($type === 'requirement') {
+            $logsQuery->where('type', 'requirement_added');
         }
 
         // 🔹 DATE FILTER
@@ -386,6 +411,7 @@ class LeadService
 
         $logs = $logsQuery
             ->orderByDesc('created_at')
+            ->offset($offset)
             ->limit($fetchLimit)
             ->get();
 
@@ -395,6 +421,7 @@ class LeadService
         /* ================= COLLECT IDS ================= */
         $visitIds = [];
         $commentIds = [];
+        $requirementIds = []; // 👈 ADDED
 
         foreach ($logs as $log) {
             if ($log->type === 'visit_created') {
@@ -402,6 +429,9 @@ class LeadService
             }
             if ($log->type === 'comment_added') {
                 $commentIds[] = $log->reference_id;
+            }
+            if ($log->type === 'requirement_added') { // 👈 ADDED
+                $requirementIds[] = $log->reference_id;
             }
         }
 
@@ -413,12 +443,12 @@ class LeadService
                 ->select(
                     'v1.id',
                     DB::raw('(
-                    SELECT COUNT(*)
-                    FROM visit_schedules v2
-                    WHERE v2.reference_type = "lead"
-                    AND v2.reference_id = ' . $leadId . '
-                    AND v2.created_at <= v1.created_at
-                ) as visit_number')
+            SELECT COUNT(*)
+            FROM visit_schedules v2
+            WHERE v2.reference_type = "lead"
+            AND v2.reference_id = ' . $leadId . '
+            AND v2.created_at <= v1.created_at
+        ) as visit_number')
                 )
                 ->where('v1.reference_type', 'lead')
                 ->where('v1.reference_id', $leadId)
@@ -430,19 +460,24 @@ class LeadService
         $visits = collect();
 
         if (!empty($visitIds)) {
-            $visits = DB::table('visit_schedules')
+            $visitsQuery = DB::table('visit_schedules')
                 ->leftJoin('users', 'visit_schedules.user_id', '=', 'users.id')
-                ->whereIn('visit_schedules.id', $visitIds)
-                ->select(
-                    'visit_schedules.id',
-                    'visit_schedules.reference_type',
-                    'visit_schedules.visit_type',
-                    'visit_schedules.location',
-                    'visit_schedules.followup_date_from',
-                    'visit_schedules.time',
-                    'visit_schedules.priority',
-                    'users.user_name as assigned_to'
-                )
+                ->whereIn('visit_schedules.id', $visitIds);
+
+            if (!empty($type) && in_array($type, ['Re-Visit', 'visit'])) {
+                $visitsQuery->where('visit_schedules.visit_type', $type);
+            }
+
+            $visits = $visitsQuery->select(
+                'visit_schedules.id',
+                'visit_schedules.reference_type',
+                'visit_schedules.visit_type',
+                'visit_schedules.location',
+                'visit_schedules.followup_date_from',
+                'visit_schedules.time',
+                'visit_schedules.priority',
+                'users.user_name as assigned_to'
+            )
                 ->get()
                 ->keyBy('id');
         }
@@ -467,6 +502,29 @@ class LeadService
                 )
                 ->get()
                 ->groupBy('source_id');
+        }
+
+        /* ================= DIRECT REQUIREMENTS (from logs) ================= */
+        $directRequirements = collect(); // 👈 ADDED
+
+        if (!empty($requirementIds)) {
+            $directRequirements = DB::table('requirement_bucket')
+                ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->whereIn('requirement_bucket.id', $requirementIds)
+                ->select(
+                    'requirement_bucket.id',
+                    'requirement_bucket.source_type',
+                    'requirement_bucket.source_id',
+                    'requirement_bucket.quantity',
+                    'requirement_bucket.quantity_type',
+                    'requirement_bucket.status',
+                    'requirement_bucket.created_at',
+                    'companies.owner_name as assign_dealer_name',
+                    'companies.email as assign_dealer_email',
+                    'companies.phone as assign_dealer_phone'
+                )
+                ->get()
+                ->keyBy('id');
         }
 
         /* ================= VISIT COMMENTS ================= */
@@ -590,6 +648,19 @@ class LeadService
                             'comment' => $comment,
                             'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
                         ]
+                    ];
+                }
+            }
+
+            // 👈 ADDED: requirement_added log handling
+            if ($log->type === 'requirement_added') {
+                $requirement = $directRequirements[$log->reference_id] ?? null;
+
+                if ($requirement) {
+                    $history[] = [
+                        'type'       => 'requirement',
+                        'created_at' => $log->created_at,
+                        'data'       => $requirement
                     ];
                 }
             }
@@ -754,6 +825,7 @@ class LeadService
                 $lead->id,
                 auth()->id()
             );
+
             /**
              * Create Visit Automatically
              */
@@ -777,14 +849,14 @@ class LeadService
                         'requirement' => 'TATA Tiscon 550SD',
                         'quantity' => $data['immediate_quantity'],
                         'quantity_type' => $data['immediate_unit'],
-                        'source_type' => 'visit',
+                        'source_type' => 'lead',
                         'source_id' => $lead->id,
                     ]
                 ]
             ];
 
             $visitService = new Visit_Schedule();
-            $visitService->createVisit($visitData);
+            $visitService->createVisit($visitData, false);
 
             if (!empty($data['image'])) {
 

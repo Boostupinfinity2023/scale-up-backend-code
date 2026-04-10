@@ -14,13 +14,16 @@ trait ApiResponse
      * @param int $code
      * @return JsonResponse
      */
-    protected function successResponse($data = [], string $message = 'Success', int $code = 200 , $extra = [] , $kpi = []): JsonResponse
+    protected function successResponse($data = [], string $message = 'Success', int $code = 200, $extra = [], $kpi = [], $has_more = null): JsonResponse
     {
         $response = [
             'success' => true,
             'message' => $message,
             'data' => $data
         ];
+        if (!empty($has_more)) {
+            $response['has_more'] = $has_more;
+        }
         if (!empty($extra)) {
             $response['meta'] = $extra;
         }
@@ -29,7 +32,7 @@ trait ApiResponse
         }
         $response['code'] = $code;
         $response['errors'] = [];
-    
+
         return response()->json($response, $code);
     }
 

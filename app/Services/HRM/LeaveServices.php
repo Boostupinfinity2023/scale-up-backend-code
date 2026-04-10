@@ -110,7 +110,11 @@ class LeaveServices
                 }
                 $data['attachmant'] = 'leaves/' . $move['file_name'];
             }
-            $data['user_id'] = auth()->id();
+
+            if (!isset($data['user_id']) || empty($data['user_id'])) {
+                $data['user_id'] = auth()->id();
+            }
+
             $leave = Leave::create($data);
             return [
                 "data" => $leave,

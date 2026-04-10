@@ -46,7 +46,6 @@ class LeaveController extends Controller
     public function create(LeaveRequest $request)
     {
         try {
-
             $data = $request->validated();
 
             $leave = $this->leaveServices->create($data);
