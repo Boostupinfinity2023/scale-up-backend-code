@@ -43,7 +43,7 @@ class index
                 $leadLogService = new LeadLogService();
 
                 $leadLogService->createLog(
-                    $id,
+                    $request['source_id'],
                     'requirement_added',
                     $id,
                     auth()->id()
