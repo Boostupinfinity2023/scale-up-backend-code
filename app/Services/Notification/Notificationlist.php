@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Services\Notification;
+
+use App\Models\Notifications\Notification;
+use App\Models\Users\Visit_Schedule;
+use App\Models\Workplan;
+use App\Models\Announcement\Announcement;
+use App\Models\Announcement\AnnouncementUser;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+class Notificationlist
+{
+    public function getFeed(int $userId, string $dateFrom, string $dateTo, ?string $type, int $page, int $perPage): array
+    {
+        $sections = [];
+        $all      = is_null($type);
+
+        if ($all || $type === 'birthday')     $sections['upcoming_birthdays'] = $this->getBirthdays($userId, $dateFrom, $dateTo, $page, $perPage);
+        if ($all || $type === 'visit')        $sections['visit_reminders']    = $this->getVisits($userId, $dateFrom, $dateTo, 'visit', $page, $perPage);
+        if ($all || $type === 'revisit')      $sections['revisit_reminders']  = $this->getVisits($userId, $dateFrom, $dateTo, 'revisit', $page, $perPage);
+        if ($all || $type === 'workplan')     $sections['work_plan']          = $this->getWorkplans($userId, $dateFrom, $dateTo, $page, $perPage);
+        if ($all || $type === 'announcement') $sections['announcements']      = $this->getAnnouncements($userId, $dateFrom, $dateTo, $page, $perPage);
+
+        return $sections;
+    }
+
+    // ─────────────────────────────────────────
+    // BIRTHDAYS
+    // ─────────────────────────────────────────
+    private function getBirthdays(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
+    {
+
+        $dateFrom = Carbon::today()->toDateString();
+        $dateTo = Carbon::now()->endOfMonth()->toDateString();
+
+        $from = Carbon::parse($dateFrom);
+        $to = Carbon::parse($dateTo);
+        // Collect all MM-DD values in the date range
+        $monthDays = [];
+        $cursor    = $from->copy();
+        while ($cursor->lte($to)) {
+            $monthDays[] = $cursor->format('m-d');
+            $cursor->addDay();
+        }
+
+        if (empty($monthDays)) {
+            return $this->wrap(collect(), 0, $page, $perPage, false);
+        }
+
+        $placeholders = implode(',', array_fill(0, count($monthDays), '?'));
+
+        $query = DB::table('companies')
+            ->whereNotNull('dob')
+            ->whereRaw("DATE_FORMAT(dob, '%m-%d') IN ($placeholders)", $monthDays)
+            ->orderByRaw("DATE_FORMAT(dob, '%m-%d') ASC")
+            ->select([
+                'id',
+                'owner_name as name',
+                'phone',
+                'address',
+                DB::raw("DATE_FORMAT(dob, '%d-%m-%Y') as birthday"),
+                DB::raw("CONCAT(YEAR(NOW()), '-', DATE_FORMAT(dob, '%m-%d')) as next_birthday"),
+                DB::raw("DATE_FORMAT(dob, '%m-%d') as birth_md"),
+            ]);
+
+        $total   = $query->count();
+        $items   = $query->forPage($page, $perPage)->get()->map(function ($contact) {
+            $birthdayThisYear = Carbon::createFromFormat('m-d', $contact->birth_md)->setYear(now()->year);
+            $daysUntil        = (int) now()->startOfDay()->diffInDays($birthdayThisYear, false);
+
+            return [
+                'id'          => $contact->id,
+                'name'        => $contact->name,
+                'phone'       => $contact->phone,
+                'address'     => $contact->address,
+                'birthday'    => $contact->birthday,
+                'days_until'  => $daysUntil >= 0 ? $daysUntil : null,
+                'is_today'    => $daysUntil === 0,
+            ];
+        });
+
+        $hasMore = ($page * $perPage) < $total;
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    private function getVisits(int $userId, string $dateFrom, string $dateTo, string $visitType, int $page, int $perPage): array
+    {
+        $notifType = $visitType === 'visit' ? '3' : '4';
+
+        // Step 1: Fetch from notifications table
+        $query = Notification::with('type')
+            ->where('usr_id', $userId)
+            ->where('type_id', $notifType)
+            // ->whereHas('type', fn($q) => $q->where('type', $notifType))
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
+
+        $total   = $query->count();
+        $items   = $query->forPage($page, $perPage)->get();
+        $hasMore = ($page * $perPage) < $total;
+
+        // Step 2: Attach visit_schedule details from notifiable_id
+        $items = $items->map(function ($notification) {
+            $visit = Visit_Schedule::find($notification->notifiable_id);
+
+            $referenceName  = $visit ? $this->resolveReferenceName($visit->reference_type, $visit->reference_id) : null;
+            $referencePhone = $visit ? $this->resolveReferencePhone($visit->reference_type, $visit->reference_id) : null;
+
+            return [
+                'notification_id'  => $notification->id,
+                'title'            => $notification->title,
+                'message'          => $notification->message,
+                'is_read'          => $notification->is_read,
+                'read_at'          => $notification->read_at,
+                'priority'         => $notification->priority,
+                'created_at'       => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
+                // Visit details
+                'reference_name'   => $referenceName,
+                'reference_phone'  => $referencePhone,
+                'location'         => $visit?->location,
+                'visit_mode'       => $visit?->visit_mode,
+                'purpose'          => $visit?->purpose,
+                'status'           => $visit?->status,
+                'date_label'       => $visit?->followup_date_from
+                    ? Carbon::parse($visit->followup_date_from)->format('d-m-Y')
+                    : null,
+                'time_label'       => $visit?->time
+                    ? Carbon::parse($visit->time)->format('h:i A')
+                    : null,
+            ];
+        });
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    // ─────────────────────────────────────────
+    // WORKPLANS
+    // notifications table → notifiable_type = 'workplan'
+    // ─────────────────────────────────────────
+    private function getWorkplans(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
+    {
+        // Step 1: Fetch from notifications table
+        $query = Notification::with('type')
+            ->where('usr_id', $userId)
+            ->where('notifiable_type', 'usr_work_plans')
+            ->whereHas('type', fn($q) => $q->where('type', 'workplan.created'))
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
+
+        $total   = $query->count();
+        $items   = $query->forPage($page, $perPage)->get();
+        $hasMore = ($page * $perPage) < $total;
+
+        // Step 2: Attach workplan details from notifiable_id
+        $items = $items->map(function ($notification) {
+            $wp = Workplan::find($notification->notifiable_id);
+
+            return [
+                'notification_id' => $notification->id,
+                'title'           => $notification->title,
+                'message'         => $notification->message,
+                'is_read'         => $notification->is_read,
+                'read_at'         => $notification->read_at,
+                'priority'        => $notification->priority,
+                'created_at'      => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
+                // Workplan details
+                'city'            => $wp?->city,
+                'state'           => $wp?->state,
+                'day'             => $wp?->date ? Carbon::parse($wp->date)->format('d') : null,
+                'month'           => $wp?->date ? Carbon::parse($wp->date)->format('M') : null,
+                'date'            => $wp?->date ? Carbon::parse($wp->date)->format('d M') : null,
+                'full_date'       => $wp?->date ? Carbon::parse($wp->date)->toDateString() : null,
+            ];
+        });
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    // ─────────────────────────────────────────
+    // ANNOUNCEMENTS
+    // notifications table → notifiable_type = 'announcement'
+    // ─────────────────────────────────────────
+    private function getAnnouncements(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
+    {
+        // Step 1: Fetch from notifications table
+        $query = Notification::with('type')
+            ->where('usr_id', $userId)
+            ->where('notifiable_type', 'announcement')
+            ->whereHas('type', fn($q) => $q->where('type', 'announcement.created'))
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
+
+        $total   = $query->count();
+        $items   = $query->forPage($page, $perPage)->get();
+        $hasMore = ($page * $perPage) < $total;
+
+        // Step 2: Attach announcement details from notifiable_id
+        $items = $items->map(function ($notification) {
+            $announcement = Announcement::find($notification->notifiable_id);
+
+            return [
+                'notification_id' => $notification->id,
+                'title'           => $notification->title,
+                'message'         => $notification->message,
+                'is_read'         => $notification->is_read,
+                'read_at'         => $notification->read_at,
+                'priority'        => $notification->priority,
+                'created_at'      => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
+                // Announcement details
+                'file_path'       => $announcement?->file_path
+                    ? asset('storage/' . $announcement->file_path)
+                    : null,
+                'file_type'       => $announcement?->file_type,
+                'date_label'      => $announcement?->start_at
+                    ? Carbon::parse($announcement->start_at)->format('d-m-Y')
+                    : null,
+                'time_label'      => $announcement?->start_at
+                    ? Carbon::parse($announcement->start_at)->format('h:i A')
+                    : null,
+            ];
+        });
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    // ─────────────────────────────────────────
+    // HELPERS
+    // ─────────────────────────────────────────
+    private function wrap($items, int $total, int $page, int $perPage, bool $hasMore): array
+    {
+        return [
+            'items' => $items,
+            'pagination' => [
+                'current_page' => $page,
+                'per_page'     => $perPage,
+                'total'        => $total,
+                'has_more'     => $hasMore,
+                'next_page'    => $hasMore ? $page + 1 : null,
+            ],
+        ];
+    }
+
+    private function resolveReferenceName(?string $type, ?int $id): ?string
+    {
+        if (!$type || !$id) return null;
+        return match ($type) {
+            'lead'    => DB::table('leads')->where('id', $id)->value('name'),
+            'company' => DB::table('companies')->where('id', $id)->value('owner_name'),
+            default   => null,
+        };
+    }
+
+    private function resolveReferencePhone(?string $type, ?int $id): ?string
+    {
+        if (!$type || !$id) return null;
+        return match ($type) {
+            'lead'    => DB::table('leads')->where('id', $id)->value('phone'),
+            'company' => DB::table('companies')->where('id', $id)->value('phone'),
+            default   => null,
+        };
+    }
+}
