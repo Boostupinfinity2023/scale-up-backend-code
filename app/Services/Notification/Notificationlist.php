@@ -32,9 +32,11 @@ class Notificationlist
     private function getBirthdays(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
     {
 
-        $from   = Carbon::parse($dateFrom);
-        $to     = Carbon::parse($dateTo);
+        $dateFrom = Carbon::today()->toDateString();
+        $dateTo = Carbon::now()->endOfMonth()->toDateString();
 
+        $from = Carbon::parse($dateFrom);
+        $to = Carbon::parse($dateTo);
         // Collect all MM-DD values in the date range
         $monthDays = [];
         $cursor    = $from->copy();
