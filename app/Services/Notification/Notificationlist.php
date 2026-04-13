@@ -189,12 +189,17 @@ class Notificationlist
     {
         // Step 1: Fetch from notifications table
         $query = Notification::with('type')
-            ->where('usr_id', $userId)
-            ->where('notifiable_type', 'announcement')
-            ->whereHas('type', fn($q) => $q->where('type', 'announcement.created'))
-            ->whereDate('created_at', '>=', $dateFrom)
-            ->whereDate('created_at', '<=', $dateTo)
-            ->orderBy('created_at', 'desc');
+    ->where('usr_id', $userId)
+    ->where(function ($q) {
+        $q->where('notifiable_type', 'announcement')
+          ->orWhere('notifiable_type', 'announcements');
+    })
+    ->whereHas('type', function ($q) {
+        $q->where('type', 'announcement.created');
+    })
+    ->whereDate('created_at', '>=', $dateFrom)
+    ->whereDate('created_at', '<=', $dateTo)
+    ->orderBy('created_at', 'desc');
 
         $total   = $query->count();
         $items   = $query->forPage($page, $perPage)->get();
@@ -250,7 +255,7 @@ class Notificationlist
     {
         if (!$type || !$id) return null;
         return match ($type) {
-            'lead'    => DB::table('leads')->where('id', $id)->value('name'),
+            'lead'    => DB::table('leads')->where('id', $id)->value('customer_name'),
             'company' => DB::table('companies')->where('id', $id)->value('owner_name'),
             default   => null,
         };
@@ -260,7 +265,7 @@ class Notificationlist
     {
         if (!$type || !$id) return null;
         return match ($type) {
-            'lead'    => DB::table('leads')->where('id', $id)->value('phone'),
+            'lead'    => DB::table('leads')->where('id', $id)->value('phone_number'),
             'company' => DB::table('companies')->where('id', $id)->value('phone'),
             default   => null,
         };
