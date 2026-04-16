@@ -90,5 +90,79 @@ class LocationController extends Controller
         }
     }
 
+    public function dayEndTravelTracking($user_id, Request $request)
+    {
+        $request->validate([
+            'date' => 'required|date',
+        ]);
+
+        try {
+            $date = $request->query('date');
+
+            $locations = UserLocation::where('user_id', $user_id)
+                ->whereDate('created_at', $date)
+                ->orderBy('created_at')
+                ->get(['id', 'latitude', 'longitude', 'created_at']);
+
+            if ($locations->isEmpty()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'No travel data found for selected date.',
+                    'data' => [
+                        'date' => $date,
+                        'total_km' => 0,
+                        'points' => [],
+                        'total_points' => 0,
+                    ],
+                ], 200);
+            }
+
+            $totalKm = 0.0;
+            for ($i = 1; $i < $locations->count(); $i++) {
+                $prev = $locations[$i - 1];
+                $curr = $locations[$i];
+                $totalKm += $this->haversineDistanceKm(
+                    (float) $prev->latitude,
+                    (float) $prev->longitude,
+                    (float) $curr->latitude,
+                    (float) $curr->longitude
+                );
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'date' => $date,
+                    'total_km' => round($totalKm, 2),
+                    'total_points' => $locations->count(),
+                    'points' => $locations,
+                ],
+            ], 200);
+        } catch (\Exception $e) {
+            \Log::error($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to fetch travel tracking data.',
+                'errors' => [$e->getMessage()],
+            ], 500);
+        }
+    }
+
+    private function haversineDistanceKm(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadiusKm = 6371;
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLon / 2) * sin($dLon / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadiusKm * $c;
+    }
+
 
 }

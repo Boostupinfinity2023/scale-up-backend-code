@@ -280,9 +280,23 @@ class UserController extends Controller
             try {
                 $userId = auth()->id();
                 // Define status IDs for pending and completed (update as per your DB values)
+                //1 = Open
+                //2 = Pending
+                //3 = In Progress
+                //4 = Scheduled
+                //5 = Completed
+                //6 = Rescheduled
+                //7 = Cancelled
+                //8 = Not Interested
+                $openStatusId = 1; // Example: 1 = Pending
                 $pendingStatusId = 2; // Example: 1 = Pending
                 $completedStatusId = 5; // Example: 2 = Completed
 
+                // Pending visits
+                $openVisits = DB::table('visit_schedules')
+                    ->where('user_id', $userId)
+                    ->where('status', $openStatusId)
+                    ->count();
                 // Pending visits
                 $pendingVisits = DB::table('visit_schedules')
                     ->where('user_id', $userId)
@@ -302,6 +316,7 @@ class UserController extends Controller
                     ->count();
 
                 $result = [
+                    'open_visits' => $openVisits,
                     'pending_visits' => $pendingVisits,
                     'completed_visits' => $completedVisits,
                     'total_visits' => $totalVisits,

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Exception;
 use App\Services\Users\Visit_Schedule;
+use Carbon\Carbon;
 
 class CompanyService
 {
@@ -22,6 +23,7 @@ class CompanyService
         DB::beginTransaction();
         try {
             $data['ip_address'] = request()->ip();
+            $data['dob'] = Carbon::now()->toDateString();
             $insertCompany = companyModule::create($data);
             DB::commit();
             return [
@@ -39,6 +41,41 @@ class CompanyService
         }
     }
 
+    public function createCompanyApp(array $data)
+    {
+        DB::beginTransaction();
+        try {
+            $data['ip_address'] = request()->ip();
+            $data['dob'] = Carbon::now()->toDateString();
+            //  Create company
+            $insertCompany = companyModule::create($data);
+
+            //  Assign to logged-in user
+            DB::table('usr_assigned_company')->insert([
+                'usr_id' => auth()->id(),
+                'cmp_id' => $insertCompany->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::commit();
+
+            return [
+                'status' => 'success',
+                'message' => 'Company created and assigned successfully.',
+                'data' => $insertCompany
+            ];
+
+        } catch (Exception $e) {
+            DB::rollBack();
+
+            return [
+                'status' => 'error',
+                'message' => 'Failed to create company.',
+                'error' => $e->getMessage()
+            ];
+        }
+    }
     public function updateCompany($company_id, array $data = [])
     {
         DB::beginTransaction();
@@ -67,12 +104,12 @@ class CompanyService
         try {
             $filters = request()->post('filter');
             $cleanFilters = array_filter([
-                'companies.id'     => !empty($filters['id']) ? $filters['id'] : null,
-                'companies.company_type'     => !empty($filters['company_type']) ? $filters['company_type'] : null,
-                'companies.company_name'  => !empty($filters['companyName']) ? ['like' => $filters['companyName']] : null,
-                'companies.owner_name'  => !empty($filters['customerName']) ? ['like' => $filters['customerName']] : null,
-                'companies.phone'  => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
-                'companies.email'  => !empty($filters['email']) ? ['like' => $filters['email']] : null,
+                'companies.id' => !empty($filters['id']) ? $filters['id'] : null,
+                'companies.company_type' => !empty($filters['company_type']) ? $filters['company_type'] : null,
+                'companies.company_name' => !empty($filters['companyName']) ? ['like' => $filters['companyName']] : null,
+                'companies.owner_name' => !empty($filters['customerName']) ? ['like' => $filters['customerName']] : null,
+                'companies.phone' => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
+                'companies.email' => !empty($filters['email']) ? ['like' => $filters['email']] : null,
             ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;
@@ -86,7 +123,8 @@ class CompanyService
                 'table' => 'companies',
                 'select' => ["companies.*"],
                 'filters' => $cleanFilters
-            ]);;
+            ]);
+            ;
             return [
                 'status' => 'success',
                 'message' => 'Company record fetch successfully.',
@@ -215,8 +253,8 @@ class CompanyService
             'records' => $records,
             'meta' => [
                 'total' => $total,
-                'active_page' => (int)$page,
-                'limit' => (int)$limit,
+                'active_page' => (int) $page,
+                'limit' => (int) $limit,
                 'pages' => ceil($total / $limit)
             ],
         ];
@@ -227,7 +265,7 @@ class CompanyService
 
         $view = request()->get('view', 'all');
 
-        $page  = request()->get('page', 1);
+        $page = request()->get('page', 1);
         $limit = request()->get('limit', 10);
 
         $responseData = [];
@@ -313,8 +351,8 @@ class CompanyService
             'records' => $records,
             'meta' => [
                 'total' => $total,
-                'active_page' => (int)$page,
-                'limit' => (int)$limit,
+                'active_page' => (int) $page,
+                'limit' => (int) $limit,
                 'pages' => ceil($total / $limit)
             ],
         ];
