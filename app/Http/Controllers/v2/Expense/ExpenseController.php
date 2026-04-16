@@ -68,7 +68,8 @@ class ExpenseController extends Controller
     public function stats(Request $request)
     {
          try {
-            $data = ExpenseModules::selectRaw("
+            $data = ExpenseModules::where('add_by', auth()->id()) 
+            ->selectRaw("
                 SUM(price) as total_amount,
                 SUM(CASE WHEN status = 'approved' THEN price ELSE 0 END) as approved_amount,
                 (SUM(price) - SUM(CASE WHEN status = 'approved' THEN price ELSE 0 END)) AS balance

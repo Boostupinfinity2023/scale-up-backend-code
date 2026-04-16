@@ -52,7 +52,7 @@ class Lead extends Controller
             foreach ($validated as $visitData) {
                 $result[] = $this->service->createVisit($visitData);
             }
-            
+
 
             return $this->successResponse(
                 $result,
@@ -64,26 +64,52 @@ class Lead extends Controller
         }
     }
 
+    // public function contact_type($type, Request $request)
+    // {
+    //     try {
+    //         $data = DB::table('companies')->select('id', 'owner_name')->where('company_type', $type)->get();
+    //         $result = [];
+
+    //         $result['data'] = $data ?? [];
+    //         $result['message'] = 'Stats fetch successfully';
+
+
+    //         return $this->successResponse(
+    //             $result['data'] ?? [],
+    //             $result['message'] ?? 'No data found',
+    //             200
+    //         );
+    //     } catch (\Exception $e) {
+    //         throw $e;
+    //     }
+    // }
+
+
     public function contact_type($type, Request $request)
     {
         try {
-            $data = DB::table('companies')->select('id', 'owner_name')->where('company_type', $type)->get();
+            $data = DB::table('companies')
+                ->select('companies.id', 'companies.owner_name')
+                ->join('usr_assigned_company', 'companies.id', '=', 'usr_assigned_company.cmp_id')
+                ->where('companies.company_type', $type)
+                ->where('usr_assigned_company.usr_id', auth()->id()) //  FILTER BY USER
+                ->get();
+
             $result = [];
 
             $result['data'] = $data ?? [];
-            $result['message'] = 'Stats fetch successfully';
-
+            $result['message'] = 'Contacts fetch successfully';
 
             return $this->successResponse(
-                $result['data'] ?? [],
-                $result['message'] ?? 'No data found',
+                $result['data'],
+                $result['message'],
                 200
             );
+
         } catch (\Exception $e) {
             throw $e;
         }
     }
-
     public function visitstatus(Request $request)
     {
 
@@ -113,7 +139,7 @@ class Lead extends Controller
             // Pending leads: status 'new'
             $pendingLeads = DB::table('leads')
                 ->where('agent_id', $userId)
-                ->where('lead_status', 'new')
+                ->where('lead_status', 'open')
                 ->count();
 
             // Complete leads: status 'won'
@@ -125,7 +151,7 @@ class Lead extends Controller
             // Total leads: both
             $totalLeads = DB::table('leads')
                 ->where('agent_id', $userId)
-                ->whereIn('lead_status', ['new', 'won'])
+                ->whereIn('lead_status', ['open', 'won'])
                 ->count();
 
             $result = [

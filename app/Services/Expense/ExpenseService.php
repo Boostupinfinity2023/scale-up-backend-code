@@ -30,6 +30,7 @@ class ExpenseService
                 'cmp_expense.id'     => $filters['expenseId'] ?? null,
                 'cmp_expense.status' => $filters['status'] ?? null,
                 'cmp_expense.title'  => !empty($filters['title']) ? ['like' => $filters['title']] : null,
+                'cmp_expense.add_by' => auth()->id(),
             ], function($value) {
                 if ($value === null || $value === '') {
                     return false;

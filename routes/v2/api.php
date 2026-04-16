@@ -102,6 +102,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::post('/update-location', [LocationController::class, 'updateLocation']);
     Route::get('/all-latest-locations', [LocationController::class, 'allLatestLocations']);
+    Route::get('/day-end-travel-tracking/{user_id}', [LocationController::class, 'dayEndTravelTracking']);
 
 
     Route::post('/activities/create', [ActivityController::class, 'store']);
@@ -122,5 +123,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
 
     Route::get('/notifications/feed', [NotificationFeedController::class, 'index']);
+
+    Route::post('/company/create', [CompanyController::class, 'createAppCompany']);
 
 });

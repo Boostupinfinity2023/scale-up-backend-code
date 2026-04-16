@@ -46,6 +46,7 @@ class CompanyController extends Controller
         }
     }
 
+
     public function updateCompany($company_id, \App\Http\Requests\Company\CompanyRequest $request)
     {
         try {

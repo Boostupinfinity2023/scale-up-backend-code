@@ -174,6 +174,7 @@ Route::prefix('v1')
         Route::get('/settings/report/progress/{sessionId}', [\App\Http\Controllers\Setting\SettingController::class, 'getReportProgress']);
 
         Route::get('/latest-location/{user_id}', [LocationController::class, 'latestLocation']);
+        Route::get('/day-end-travel-tracking/{user_id}', [LocationController::class, 'dayEndTravelTracking']);
     });
 
 /****
