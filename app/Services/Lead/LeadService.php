@@ -27,28 +27,36 @@ class LeadService
             ];
         }
 
-        // ── Latest Visit Subquery ────────────────────────────────────────────────
+        // ── Latest Visit ─────────────────────────────────────────────
         $latestVisit = DB::table('visit_schedules as vs')
             ->select([
                 'vs.reference_id',
                 DB::raw('MAX(vs.id) as latest_visit_id'),
             ])
-            ->where('vs.reference_type', '=', 'lead')
+            ->where('vs.reference_type', 'lead')
             ->groupBy('vs.reference_id');
 
-        // ── Latest Requirement Subquery ─────────────────────────────────────────
-        $latestReq = DB::table('requirement_bucket as rb')
+        // ── Latest Requirement (VISIT) ───────────────────────────────
+        $latestReqVisit = DB::table('requirement_bucket as rb')
             ->select([
                 'rb.source_id',
                 DB::raw('MAX(rb.id) as latest_req_id'),
             ])
-            ->where('rb.source_type', '=', 'visit')
+            ->where('rb.source_type', 'visit')
             ->groupBy('rb.source_id');
 
-        // ── Main Query ──────────────────────────────────────────────────────────
+        // ── Latest Requirement (LEAD) ────────────────────────────────
+        $latestReqLead = DB::table('requirement_bucket as rb')
+            ->select([
+                'rb.source_id',
+                DB::raw('MAX(rb.id) as latest_req_id'),
+            ])
+            ->where('rb.source_type', 'lead')
+            ->groupBy('rb.source_id');
+
+        // ── Main Query ───────────────────────────────────────────────
         $query = DB::table('leads')
 
-            // ✅ FIXED: use leftJoin instead of leftJoinSub
             ->leftJoin('users as u', 'leads.agent_id', '=', 'u.id')
 
             ->leftJoinSub($latestVisit, 'lv', function ($join) {
@@ -57,11 +65,21 @@ class LeadService
 
             ->leftJoin('visit_schedules as vs', 'vs.id', '=', 'lv.latest_visit_id')
 
-            ->leftJoinSub($latestReq, 'lr', function ($join) {
-                $join->on('lr.source_id', '=', 'lv.latest_visit_id');
+            // Latest requirement from visit
+            ->leftJoinSub($latestReqVisit, 'lrv', function ($join) {
+                $join->on('lrv.source_id', '=', 'lv.latest_visit_id');
             })
 
-            ->leftJoin('requirement_bucket as rb', 'rb.id', '=', 'lr.latest_req_id')
+            // Latest requirement from lead
+            ->leftJoinSub($latestReqLead, 'lrl', function ($join) {
+                $join->on('lrl.source_id', '=', 'leads.id');
+            })
+
+            // Join requirement using COALESCE
+            ->leftJoin('requirement_bucket as rb', function ($join) {
+                $join->on('rb.id', '=', DB::raw('COALESCE(lrv.latest_req_id, lrl.latest_req_id)'));
+            })
+
             ->leftJoin('companies as c', 'c.id', '=', 'rb.assign_dealer')
 
             ->select([
@@ -70,95 +88,117 @@ class LeadService
                 'u.user_name as responsive_person_name',
                 'u.email as responsive_person_email',
 
+                // TOTAL VISITS
                 DB::raw("(
-                SELECT COUNT(*)
-                FROM visit_schedules
-                WHERE reference_id = leads.id
-                  AND reference_type = 'lead'
+                    SELECT COUNT(*)
+                    FROM visit_schedules vs2
+                    WHERE vs2.reference_id = leads.id
+                    AND vs2.reference_type = 'lead'
                 ) as total_visits"),
 
+                // TOTAL REQUIREMENTS (visit + lead)
                 DB::raw("(
                     SELECT COUNT(*)
                     FROM requirement_bucket rb2
-                    WHERE rb2.source_type = 'visit'
-                    AND rb2.source_id IN (
-                        SELECT vs2.id
-                        FROM visit_schedules vs2
-                        WHERE vs2.reference_id = leads.id
-                            AND vs2.reference_type = 'lead'
+                    WHERE 
+                    (
+                        (rb2.source_type = 'visit' AND rb2.source_id IN (
+                            SELECT vs3.id
+                            FROM visit_schedules vs3
+                            WHERE vs3.reference_id = leads.id
+                            AND vs3.reference_type = 'lead'
+                        ))
+                        OR
+                        (rb2.source_type = 'lead' AND rb2.source_id = leads.id)
                     )
                 ) as total_requirements"),
 
-                // ✅ Pending
+                // PENDING
                 DB::raw("(
                     SELECT COUNT(*)
                     FROM requirement_bucket rb2
                     WHERE rb2.status = 'pending'
-                    AND rb2.source_type = 'visit'
-                    AND rb2.source_id IN (
-                        SELECT vs2.id
-                        FROM visit_schedules vs2
-                        WHERE vs2.reference_id = leads.id
-                            AND vs2.reference_type = 'lead'
+                    AND (
+                        (rb2.source_type = 'visit' AND rb2.source_id IN (
+                            SELECT vs3.id
+                            FROM visit_schedules vs3
+                            WHERE vs3.reference_id = leads.id
+                            AND vs3.reference_type = 'lead'
+                        ))
+                        OR
+                        (rb2.source_type = 'lead' AND rb2.source_id = leads.id)
                     )
                 ) as pending_requirements"),
 
-                // ✅ Sale
+                // SALE
                 DB::raw("(
                     SELECT COUNT(*)
                     FROM requirement_bucket rb2
                     WHERE rb2.status = 'sale'
-                    AND rb2.source_type = 'visit'
-                    AND rb2.source_id IN (
-                        SELECT vs2.id
-                        FROM visit_schedules vs2
-                        WHERE vs2.reference_id = leads.id
-                            AND vs2.reference_type = 'lead'
+                    AND (
+                        (rb2.source_type = 'visit' AND rb2.source_id IN (
+                            SELECT vs3.id
+                            FROM visit_schedules vs3
+                            WHERE vs3.reference_id = leads.id
+                            AND vs3.reference_type = 'lead'
+                        ))
+                        OR
+                        (rb2.source_type = 'lead' AND rb2.source_id = leads.id)
                     )
                 ) as sale_requirements"),
 
-                // ✅ Sold
+                // SOLD
                 DB::raw("(
                     SELECT COUNT(*)
                     FROM requirement_bucket rb2
                     WHERE rb2.status = 'sold'
-                    AND rb2.source_type = 'visit'
-                    AND rb2.source_id IN (
-                        SELECT vs2.id
-                        FROM visit_schedules vs2
-                        WHERE vs2.reference_id = leads.id
-                            AND vs2.reference_type = 'lead'
+                    AND (
+                        (rb2.source_type = 'visit' AND rb2.source_id IN (
+                            SELECT vs3.id
+                            FROM visit_schedules vs3
+                            WHERE vs3.reference_id = leads.id
+                            AND vs3.reference_type = 'lead'
+                        ))
+                        OR
+                        (rb2.source_type = 'lead' AND rb2.source_id = leads.id)
                     )
                 ) as sold_requirements"),
 
-                // ✅ Cancelled
+                // CANCELLED
                 DB::raw("(
                     SELECT COUNT(*)
                     FROM requirement_bucket rb2
                     WHERE rb2.status = 'cancelled'
-                    AND rb2.source_type = 'visit'
-                    AND rb2.source_id IN (
-                        SELECT vs2.id
-                        FROM visit_schedules vs2
-                        WHERE vs2.reference_id = leads.id
-                            AND vs2.reference_type = 'lead'
+                    AND (
+                        (rb2.source_type = 'visit' AND rb2.source_id IN (
+                            SELECT vs3.id
+                            FROM visit_schedules vs3
+                            WHERE vs3.reference_id = leads.id
+                            AND vs3.reference_type = 'lead'
+                        ))
+                        OR
+                        (rb2.source_type = 'lead' AND rb2.source_id = leads.id)
                     )
                 ) as cancelled_requirements"),
 
+                // Current Visit
                 'lv.latest_visit_id as current_visit_id',
                 'vs.visit_type as current_visit_type',
                 'vs.followup_date_from as current_visit_date',
                 'vs.time as current_visit_time',
 
-                'lr.latest_req_id as current_requirement_id',
+                // Current Requirement
+                DB::raw('COALESCE(lrv.latest_req_id, lrl.latest_req_id) as current_requirement_id'),
+
                 'rb.quantity as requirement_quantity',
                 'rb.quantity_type as requirement_quantity_type',
 
-                'c.owner_name as assigned_dealer_name',
-                'c.phone as assigned_dealer_phone',
+                // Dealer (FIXED NULL)
+                DB::raw("COALESCE(c.owner_name, 'N/A') as assigned_dealer_name"),
+                DB::raw("COALESCE(c.phone, 'N/A') as assigned_dealer_phone"),
             ]);
 
-        // ── Filters ─────────────────────────────────────────────────────────────
+        // ── Filters ─────────────────────────────────────────────
         if (!empty($filters['leadId'])) {
             $query->where('leads.id', $filters['leadId']);
         }
@@ -179,19 +219,16 @@ class LeadService
             $query->where('leads.agent_id', $filters['agent_id']);
         }
 
-        if (
-            !empty($filters['dateRange']['from']) &&
-            !empty($filters['dateRange']['to'])
-        ) {
+        if (!empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])) {
             $query->whereBetween('leads.created_at', [
                 $filters['dateRange']['from'],
                 $filters['dateRange']['to'],
             ]);
         }
 
-        // ── Pagination ──────────────────────────────────────────────────────────
-        $limit = (int) (request()->get('limit') ?? 10);
-        $page = (int) (request()->get('page') ?? 1);
+        // ── Pagination ──────────────────────────────────────────
+        $limit = (int)(request()->get('limit') ?? 10);
+        $page = (int)(request()->get('page') ?? 1);
 
         $total = (clone $query)->count();
 

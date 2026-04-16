@@ -35,7 +35,7 @@ class LoginService
      */
     public function loginUser(array $data)
     {
-    
+
         $this->emailAddress = $data['emailAddress'];
         $this->password = $data['password'];
 
@@ -48,21 +48,21 @@ class LoginService
         $userData = DB::table("users")
             ->select($this->selectValues)
             ->where('email', $this->emailAddress);
-        
+
         if ($this->role_id !== null) {
             $userData = $userData->where('role_id', $this->role_id);
         }
 
         $userData = $userData->first();
-        
-        if($userData->role_id !== 1)//9
+
+        if ($userData->role_id !== 9) //9
         {
             throw new Exception('Access restricted: Only authorized Super Admin can access this application.', 403);
         }
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
-        if (!$this->verifyPassword($userData->password, $userData->id , $userData->user_name)) {
-            throw new Exception('Password does not match.'.$this->emailAddress, 403);
+        if (!$this->verifyPassword($userData->password, $userData->id, $userData->user_name)) {
+            throw new Exception('Password does not match.' . $this->emailAddress, 403);
         }
 
 
@@ -78,7 +78,7 @@ class LoginService
 
     public function loginByRole(array $data)
     {
-    
+
         $this->emailAddress = $data['emailAddress'];
         $this->password = $data['password'];
 
@@ -91,20 +91,19 @@ class LoginService
         $userData = DB::table("users")
             ->select($this->selectValues)
             ->where('email', $this->emailAddress);
-        
+
         if ($this->role_id !== null) {
-          
+
             $userData = $userData->where('role_id', $this->role_id);
         }
-        
+
         $userData = $userData->first();
-        if($userData->role_id !== 1)
-        {
-          throw new Exception('Access restricted: Only authorized Sales Agents can access this application.', 403);
+        if ($userData->role_id !== 1) {
+            throw new Exception('Access restricted: Only authorized Sales Agents can access this application.', 403);
         }
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
-        if (!$this->verifyPassword($userData->password, $userData->id , $userData->user_name)) {
+        if (!$this->verifyPassword($userData->password, $userData->id, $userData->user_name)) {
             throw new Exception('Password does not match.', 403);
         }
 
@@ -153,7 +152,7 @@ class LoginService
      * @return bool
      * @throws Exception
      */
-    protected function verifyPassword($hashedPassword, $userId , $user_name = null)
+    protected function verifyPassword($hashedPassword, $userId, $user_name = null)
     {
         if (password_verify($this->password, $hashedPassword)) {
             return true;
@@ -318,18 +317,18 @@ class LoginService
         if (!$this->storeSession($userId, $secretKey, $expiresAt)) {
             throw new Exception('Token store failed. Please try again later.', 500);
         }
-        
+
         // $this->sendLoginNotification();
-        
+
         // logs store
         $loggedAt = now()->format('Y-m-d H:i:s');
         $explainText = "User {$this->userData->user_name} logged in on {$loggedAt}";
-        
+
         (new \App\Services\History())->store([
             'explain_text' => $explainText,
             'reference_to' => "users|{$this->userData->id}",
         ]);
-        
+
         if ($this->userData->attempted_wrong_passwords < 5) {
             DB::table('users')
                 ->where('id', $this->userData->id)
@@ -338,7 +337,7 @@ class LoginService
                 ]);
         }
 
-        
+
         return [
             'status' => 'success',
             'message' => 'User logged in successfully.',
