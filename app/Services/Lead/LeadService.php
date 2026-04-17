@@ -227,8 +227,8 @@ class LeadService
         }
 
         // ── Pagination ──────────────────────────────────────────
-        $limit = (int)(request()->get('limit') ?? 10);
-        $page = (int)(request()->get('page') ?? 1);
+        $limit = (int) (request()->get('limit') ?? 10);
+        $page = (int) (request()->get('page') ?? 1);
 
         $total = (clone $query)->count();
 
@@ -251,12 +251,80 @@ class LeadService
         ];
     }
 
+    // public function lead_list()
+    // {
+    //     $status = request()->get("status");
+
+    //     $filters = request()->post("filter");
+    //     $view = request()->get('view') ?? null;
+    //     if ($view === 'kpi') {
+    //         return [
+    //             'status' => 'success',
+    //             'message' => 'lead fetch successfully.',
+    //             'data' => [],
+    //             'meta' => [],
+    //             'kpi' => (new kpi)->leads(),
+    //         ];
+    //     }
+
+    //     $cleanFilters = array_filter([
+    //         'leads.id' => $filters['leadId'] ?? null,
+    //         'leads.customer_name' => $filters['customerName'] ?? null,
+    //         'leads.phone_number' => $filters['phoneNumber'] ?? null,
+    //         'leads.email' => $filters['email'] ?? null,
+    //         'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']) ? ["between" => [$filters['dateRange']['from'], $filters['dateRange']['to']],] : null,
+    //     ], function ($value) {
+    //         if ($value === null || $value === '') {
+    //             return false;
+    //         }
+    //         if (is_array($value) && isset($value['like']) && empty($value['like'])) {
+    //             return false;
+    //         }
+    //         return true;
+    //     });
+
+    //     try {
+    //         $lead_table = (new \App\Services\Global_Service\table())->getTableData(
+    //             [
+    //                 "table" => "leads",
+    //                 "select" => ["leads.*", "users.user_name as responsive_person_name", "users.email as responsive_person_email"],
+    //                 'joins' => [
+    //                     [
+    //                         'type' => 'left',
+    //                         'table' => 'users',
+    //                         'on' => ['leads.agent_id', '=', 'users.id']
+    //                     ]
+    //                 ],
+    //                 "filters" => $cleanFilters,
+    //                 'custom_query' => function ($query) use ($status, $filters) {
+    //                     if ($status !== "all" && !is_null($status)) {
+    //                         $query->where('leads.lead_status', $status);
+    //                     }
+    //                     if (empty($filters['agent_id'])) {
+    //                         $query->where('leads.agent_id', auth()->id());
+    //                     }
+    //                     return $query;
+    //                 }
+    //             ]
+    //         );
+    //         return [
+    //             "status" => "success",
+    //             "message" => "Lead record fetch successfully.",
+    //             "data" => $lead_table["data"] ?? [],
+    //             "meta" => $lead_table["meta"] ?? [],
+    //         ];
+    //     } catch (Exception $e) {
+    //         throw $e;
+    //     }
+    // }
+
+
     public function lead_list()
     {
         $status = request()->get("status");
-
         $filters = request()->post("filter");
         $view = request()->get('view') ?? null;
+
         if ($view === 'kpi') {
             return [
                 'status' => 'success',
@@ -267,12 +335,28 @@ class LeadService
             ];
         }
 
+        $search = $filters['search'] ?? null;
+
         $cleanFilters = array_filter([
             'leads.id' => $filters['leadId'] ?? null,
-            'leads.customer_name' => $filters['customerName'] ?? null,
-            'leads.phone_number' => $filters['phoneNumber'] ?? null,
-            'leads.email' => $filters['email'] ?? null,
-            'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']) ? ["between" => [$filters['dateRange']['from'], $filters['dateRange']['to']],] : null,
+
+            //  changed to LIKE
+            'leads.customer_name' => !empty($filters['customerName'])
+                ? ['like' => $filters['customerName']]
+                : null,
+
+            'leads.phone_number' => !empty($filters['phoneNumber'])
+                ? ['like' => $filters['phoneNumber']]
+                : null,
+
+            'leads.email' => !empty($filters['email'])
+                ? ['like' => $filters['email']]
+                : null,
+
+            'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])
+                ? ["between" => [$filters['dateRange']['from'], $filters['dateRange']['to']]]
+                : null,
+
         ], function ($value) {
             if ($value === null || $value === '') {
                 return false;
@@ -287,7 +371,11 @@ class LeadService
             $lead_table = (new \App\Services\Global_Service\table())->getTableData(
                 [
                     "table" => "leads",
-                    "select" => ["leads.*", "users.user_name as responsive_person_name", "users.email as responsive_person_email"],
+                    "select" => [
+                        "leads.*",
+                        "users.user_name as responsive_person_name",
+                        "users.email as responsive_person_email"
+                    ],
                     'joins' => [
                         [
                             'type' => 'left',
@@ -296,17 +384,37 @@ class LeadService
                         ]
                     ],
                     "filters" => $cleanFilters,
-                    'custom_query' => function ($query) use ($status, $filters) {
+
+                    'custom_query' => function ($query) use ($status, $filters, $search) {
+
+                        // status filter
                         if ($status !== "all" && !is_null($status)) {
                             $query->where('leads.lead_status', $status);
                         }
+
+                        //  agent filter
                         if (empty($filters['agent_id'])) {
                             $query->where('leads.agent_id', auth()->id());
                         }
+
+                        //  GLOBAL SEARCH (this fixes your "on" → "Onee" issue)
+                        if (!empty($search)) {
+                            $query->where(function ($q) use ($search) {
+                                $q->where('leads.customer_name', 'like', "%{$search}%")
+                                    ->orWhere('leads.email', 'like', "%{$search}%")
+                                    ->orWhere('leads.pin_code', 'like', "%{$search}%")
+                                    ->orWhere('leads.address', 'like', "%{$search}%")
+                                    ->orWhere('leads.phone_number', 'like', "%{$search}%")
+                                    ->orWhere('leads.id', 'like', "%{$search}%")
+                                    ->orWhere('users.user_name', 'like', "%{$search}%"); //  join search
+                            });
+                        }
+
                         return $query;
                     }
                 ]
             );
+
             return [
                 "status" => "success",
                 "message" => "Lead record fetch successfully.",
@@ -317,7 +425,6 @@ class LeadService
             throw $e;
         }
     }
-
     public function getLeadHistory($leadId, $request)
     {
         $limit = $request['limit'] ?? 2;
@@ -341,12 +448,12 @@ class LeadService
                 ->pluck('id')
                 ->toArray();
 
-            if (empty($visitIds)) {
-                return [
-                    'data' => [],
-                    'has_more' => false
-                ];
-            }
+            // if (empty($visitIds)) {
+            //     return [
+            //         'data' => [],
+            //         'has_more' => false
+            //     ];
+            // }
 
             $query = DB::table('requirement_bucket')
                 ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
@@ -753,12 +860,12 @@ class LeadService
                 ->pluck('id')
                 ->toArray();
 
-            if (empty($visitIds)) {
-                return [
-                    'data' => [],
-                    'has_more' => false
-                ];
-            }
+            // if (empty($visitIds)) {
+            //     return [
+            //         'data' => [],
+            //         'has_more' => false
+            //     ];
+            // }
 
             $query = DB::table('requirement_bucket')
                 ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
@@ -870,7 +977,7 @@ class LeadService
         /* ================= COLLECT IDS ================= */
         $visitIds = [];
         $commentIds = [];
-        $requirementIds = []; // 👈 ADDED
+        $requirementIds = []; //  ADDED
 
         foreach ($logs as $log) {
             if ($log->type === 'visit_created') {
@@ -879,7 +986,7 @@ class LeadService
             if ($log->type === 'comment_added') {
                 $commentIds[] = $log->reference_id;
             }
-            if ($log->type === 'requirement_added') { // 👈 ADDED
+            if ($log->type === 'requirement_added') { //  ADDED
                 $requirementIds[] = $log->reference_id;
             }
         }
@@ -954,7 +1061,7 @@ class LeadService
         }
 
         /* ================= DIRECT REQUIREMENTS (from logs) ================= */
-        $directRequirements = collect(); // 👈 ADDED
+        $directRequirements = collect(); //  ADDED
 
         if (!empty($requirementIds)) {
             $directRequirements = DB::table('requirement_bucket')
