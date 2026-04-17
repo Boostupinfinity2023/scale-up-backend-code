@@ -121,7 +121,7 @@ class UserController extends Controller
         }
     }
     
-    function visits()
+    public function visits()
     {
         try
         {
