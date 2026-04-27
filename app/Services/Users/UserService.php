@@ -1226,51 +1226,111 @@ class UserService
         }
     }
 
+    // public function conpany_list($type)
+    // {
+    //     try {
+
+
+    //         $allowedColumns = [
+    //             'id' => 'companies.id',
+    //             'company_name' => 'companies.company_name',
+    //             'owner_name' => 'companies.owner_name',
+    //             'company_type' => 'companies.company_type',
+    //             'email' => 'companies.email',
+    //             'phone' => 'companies.phone',
+    //             'alternate_phone' => 'companies.alternate_phone',
+    //             'address' => 'companies.address',
+    //             'gst_number' => 'companies.gst_number',
+    //             'city' => 'companies.city',
+    //             'state' => 'companies.state',
+    //             'pincode' => 'companies.pincode',
+    //             'ip_address' => 'companies.ip_address',
+    //             'created_at' => 'companies.created_at',
+    //             'updated_at' => 'companies.updated_at',
+
+    //         ];
+
+    //         $selectColumns = array_values($allowedColumns);
+
+    //         $list = (new \App\Services\Global_Service\table())->getTableData([
+    //             'table' => 'companies',
+    //             'select' => $selectColumns,
+    //             'custom_query' => function ($query) use ($type) {
+    //                 if ($type) {
+    //                     $query->where('companies.company_type', $type);
+    //                 }
+    //                 return $query;
+    //             }
+    //         ]);
+
+    //         return [
+    //             'status' => 'success',
+    //             'message' => 'record fetch successfully.',
+    //             'data' => $list['data'] ?? [],
+    //             'meta' => $list['meta'] ?? []
+    //         ];
+    //     } catch (\Exception $e) {
+    //         throw $e;
+    //     }
+    // }
+
     public function conpany_list($type)
-    {
-        try {
+{
+    try {
+        $allowedColumns = [
+            'id' => 'companies.id',
+            'company_name' => 'companies.company_name',
+            'owner_name' => 'companies.owner_name',
+            'company_type' => 'companies.company_type',
+            'email' => 'companies.email',
+            'phone' => 'companies.phone',
+            'alternate_phone' => 'companies.alternate_phone',
+            'address' => 'companies.address',
+            'gst_number' => 'companies.gst_number',
+            'city' => 'companies.city',
+            'state' => 'companies.state',
+            'pincode' => 'companies.pincode',
+            'ip_address' => 'companies.ip_address',
+            'created_at' => 'companies.created_at',
+            'updated_at' => 'companies.updated_at',
+        ];
 
+        $selectColumns = array_values($allowedColumns);
 
-            $allowedColumns = [
-                'id' => 'companies.id',
-                'company_name' => 'companies.company_name',
-                'owner_name' => 'companies.owner_name',
-                'company_type' => 'companies.company_type',
-                'email' => 'companies.email',
-                'phone' => 'companies.phone',
-                'alternate_phone' => 'companies.alternate_phone',
-                'address' => 'companies.address',
-                'gst_number' => 'companies.gst_number',
-                'city' => 'companies.city',
-                'state' => 'companies.state',
-                'pincode' => 'companies.pincode',
-                'ip_address' => 'companies.ip_address',
-                'created_at' => 'companies.created_at',
-                'updated_at' => 'companies.updated_at',
+        $list = (new \App\Services\Global_Service\table())->getTableData([
+            'table' => 'companies',
+            'select' => $selectColumns,
+            'custom_query' => function ($query) use ($type) {
 
-            ];
-
-            $selectColumns = array_values($allowedColumns);
-
-            $list = (new \App\Services\Global_Service\table())->getTableData([
-                'table' => 'companies',
-                'select' => $selectColumns,
-                'custom_query' => function ($query) use ($type) {
-                    if ($type) {
-                        $query->where('companies.company_type', $type);
-                    }
-                    return $query;
+                //  Apply company type filter
+                if ($type) {
+                    $query->where('companies.company_type', $type);
                 }
-            ]);
 
-            return [
-                'status' => 'success',
-                'message' => 'record fetch successfully.',
-                'data' => $list['data'] ?? [],
-                'meta' => $list['meta'] ?? []
-            ];
-        } catch (\Exception $e) {
-            throw $e;
-        }
+                //  JOIN with assigned companies table
+                $query->join(
+                    'usr_assigned_company',
+                    'companies.id',
+                    '=',
+                    'usr_assigned_company.cmp_id'
+                );
+
+                //  Filter by logged-in user
+                $query->where('usr_assigned_company.usr_id', auth()->id());
+
+                return $query;
+            }
+        ]);
+
+        return [
+            'status' => 'success',
+            'message' => 'record fetch successfully.',
+            'data' => $list['data'] ?? [],
+            'meta' => $list['meta'] ?? []
+        ];
+
+    } catch (\Exception $e) {
+        throw $e;
     }
+}
 }
