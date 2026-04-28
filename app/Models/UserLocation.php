@@ -12,8 +12,10 @@ class UserLocation extends Model
 
     protected $fillable = [
         'user_id',
+        'relation_id',     
+        'relation_type',   
         'latitude',
         'longitude',
         'created_at',
     ];
-}   
+}

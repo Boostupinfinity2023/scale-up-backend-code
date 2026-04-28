@@ -1082,7 +1082,80 @@ class UserService
             throw $e;
         }
     }
+    public function visit_location_information($visit_id)
+    {
+        try {
 
+            if (empty((int) $visit_id)) {
+                throw new \Exception("visit id is missing or invalid");
+            }
+
+            //  use container (not new)
+            $visitService = new Visit_Schedule();
+
+            $find_information = DB::table('visit_schedules as vs')
+                ->where("vs.id", $visit_id)
+
+                ->leftJoin('users as u', 'u.id', '=', 'vs.user_id')
+                ->leftJoin('visit_schedules_status as visit_status', 'vs.status', '=', 'visit_status.id')
+
+                ->leftJoin('leads as l', function ($join) {
+                    $join->on('l.id', '=', 'vs.reference_id')
+                        ->where('vs.reference_type', 'lead');
+                })
+
+                ->leftJoin('companies as c', function ($join) {
+                    $join->on('c.id', '=', 'vs.reference_id')
+                        ->where('vs.reference_type', 'company');
+                })
+
+                ->select(
+                    'vs.*',
+                    'u.user_name as assigned_person_name',
+                    'u.email as assigned_person_email',
+                    'visit_status.status_name as visit_status',
+
+                    DB::raw("
+                    CASE
+                        WHEN vs.reference_type = 'company' THEN c.owner_name
+                        WHEN vs.reference_type = 'lead' THEN l.customer_name
+                        ELSE NULL
+                    END as customer_name
+                "),
+
+                    DB::raw('(
+                    SELECT COUNT(*)
+                    FROM requirement_bucket rb
+                    WHERE rb.source_type = "visit"
+                      AND rb.source_id = vs.id
+                ) as total_requirement')
+                )
+
+                ->first();
+
+            //  handle null safely
+            if (!$find_information) {
+                return [
+                    'status' => 'success',
+                    'message' => 'No visit found.',
+                    'data' => null
+                ];
+            }
+
+            //  attach requirements
+            $find_information->requirement =
+                $visitService->fetchRequirements("visit", $visit_id, 50)['records'] ?? [];
+
+            return [
+                'status' => 'success',
+                'message' => 'fetch data successfully.',
+                'data' => $find_information
+            ];
+
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
     public function getProfileWithImage($userId)
     {
         try {
@@ -1275,62 +1348,62 @@ class UserService
     // }
 
     public function conpany_list($type)
-{
-    try {
-        $allowedColumns = [
-            'id' => 'companies.id',
-            'company_name' => 'companies.company_name',
-            'owner_name' => 'companies.owner_name',
-            'company_type' => 'companies.company_type',
-            'email' => 'companies.email',
-            'phone' => 'companies.phone',
-            'alternate_phone' => 'companies.alternate_phone',
-            'address' => 'companies.address',
-            'gst_number' => 'companies.gst_number',
-            'city' => 'companies.city',
-            'state' => 'companies.state',
-            'pincode' => 'companies.pincode',
-            'ip_address' => 'companies.ip_address',
-            'created_at' => 'companies.created_at',
-            'updated_at' => 'companies.updated_at',
-        ];
+    {
+        try {
+            $allowedColumns = [
+                'id' => 'companies.id',
+                'company_name' => 'companies.company_name',
+                'owner_name' => 'companies.owner_name',
+                'company_type' => 'companies.company_type',
+                'email' => 'companies.email',
+                'phone' => 'companies.phone',
+                'alternate_phone' => 'companies.alternate_phone',
+                'address' => 'companies.address',
+                'gst_number' => 'companies.gst_number',
+                'city' => 'companies.city',
+                'state' => 'companies.state',
+                'pincode' => 'companies.pincode',
+                'ip_address' => 'companies.ip_address',
+                'created_at' => 'companies.created_at',
+                'updated_at' => 'companies.updated_at',
+            ];
 
-        $selectColumns = array_values($allowedColumns);
+            $selectColumns = array_values($allowedColumns);
 
-        $list = (new \App\Services\Global_Service\table())->getTableData([
-            'table' => 'companies',
-            'select' => $selectColumns,
-            'custom_query' => function ($query) use ($type) {
+            $list = (new \App\Services\Global_Service\table())->getTableData([
+                'table' => 'companies',
+                'select' => $selectColumns,
+                'custom_query' => function ($query) use ($type) {
 
-                //  Apply company type filter
-                if ($type) {
-                    $query->where('companies.company_type', $type);
+                    //  Apply company type filter
+                    if ($type) {
+                        $query->where('companies.company_type', $type);
+                    }
+
+                    //  JOIN with assigned companies table
+                    $query->join(
+                        'usr_assigned_company',
+                        'companies.id',
+                        '=',
+                        'usr_assigned_company.cmp_id'
+                    );
+
+                    //  Filter by logged-in user
+                    $query->where('usr_assigned_company.usr_id', auth()->id());
+
+                    return $query;
                 }
+            ]);
 
-                //  JOIN with assigned companies table
-                $query->join(
-                    'usr_assigned_company',
-                    'companies.id',
-                    '=',
-                    'usr_assigned_company.cmp_id'
-                );
+            return [
+                'status' => 'success',
+                'message' => 'record fetch successfully.',
+                'data' => $list['data'] ?? [],
+                'meta' => $list['meta'] ?? []
+            ];
 
-                //  Filter by logged-in user
-                $query->where('usr_assigned_company.usr_id', auth()->id());
-
-                return $query;
-            }
-        ]);
-
-        return [
-            'status' => 'success',
-            'message' => 'record fetch successfully.',
-            'data' => $list['data'] ?? [],
-            'meta' => $list['meta'] ?? []
-        ];
-
-    } catch (\Exception $e) {
-        throw $e;
+        } catch (\Exception $e) {
+            throw $e;
+        }
     }
-}
 }

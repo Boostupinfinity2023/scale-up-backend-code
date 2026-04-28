@@ -1464,6 +1464,14 @@ class LeadService
         try {
             $data['agent_id'] = auth()->id();
             $lead = LeadModules::create($data);
+            $leadLogService = new LeadLogService();
+            $leadLogService->createLog(
+                $lead->id,
+                'lead_created',
+                $lead->id,
+                auth()->id()
+            );
+
             return [
                 "success" => true,
                 "message" => "Lead has been created successfully.",

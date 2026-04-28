@@ -35,6 +35,8 @@ class LeadVisitRequest extends FormRequest
             'followup_date_from' => 'required|date',
             'followup_date_to' => 'required|date',
             'time' => 'nullable|string',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
             'status' => 'required|integer',
             'priority' => 'required|string',
             'remarks' => 'nullable|string',
