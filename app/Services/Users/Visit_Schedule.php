@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use App\Services\Lead\LeadLogService;
 use App\Services\Visit\VisitNotification;
 use App\Services\Location\VisitLocationService;
+
 class Visit_Schedule
 {
     protected $module;
@@ -90,7 +91,7 @@ class Visit_Schedule
 
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
-                    Visit_requirement::create([
+                    $requirement = Visit_requirement::create([
                         'requirement' => 'TATA Tiscon 550SD',
                         'quantity' => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
@@ -100,6 +101,13 @@ class Visit_Schedule
                         'created_by' => auth()->id(),
                         'status' => 'pending',
                     ]);
+                    $leadLogService = new LeadLogService();
+                    $leadLogService->createLog(
+                        $req['source_id'],
+                        'requirement_added',
+                        $requirement->id,
+                        auth()->id()
+                    );
                 }
             }
             DB::commit();
@@ -355,10 +363,10 @@ class Visit_Schedule
 
                     // Visit based
                     ->orWhere(function ($q2) use ($referenceType, $referenceId) {
-                    $q2->where('rb.source_type', 'visit')
-                        ->where('vs.reference_type', $referenceType)
-                        ->where('vs.reference_id', $referenceId);
-                });
+                        $q2->where('rb.source_type', 'visit')
+                            ->where('vs.reference_type', $referenceType)
+                            ->where('vs.reference_id', $referenceId);
+                    });
             });
 
         $total = (clone $baseQuery)->count();

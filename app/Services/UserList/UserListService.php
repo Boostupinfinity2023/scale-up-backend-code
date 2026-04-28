@@ -8,25 +8,26 @@ class UserListService
 {
     private const CACHE_TTL    = 3600;
     private const CACHE_PREFIX = 'user_list';
+    private const PAGE_LIMIT   = 10;
 
     private array $drivers = [
         'Employee'  => Drivers\EmployeeUserDriver::class,
-        'Agent'  => Drivers\AgentUserDriver::class,
-        'Dealer' => Drivers\DealerUserDriver::class,
-        'Architect'  => Drivers\DealerUserDriver::class,
-        'Mason'  => Drivers\DealerUserDriver::class,
-        'lead'  => Drivers\LeadDriver::class,
+        'Agent'     => Drivers\AgentUserDriver::class,
+        'Dealer'    => Drivers\DealerUserDriver::class,
+        'Architect' => Drivers\DealerUserDriver::class,
+        'Mason'     => Drivers\DealerUserDriver::class,
+        'lead'      => Drivers\LeadDriver::class,
     ];
 
-    public function getUserTree(?string $type = null): array
+    public function getUserTree(?string $type = null, int $page = 1, string $search = ''): array
     {
         if ($type !== null) {
-            return $this->getForType($type);
+            return $this->getForType($type, $page, $search);
         }
 
         $merged = [];
         foreach (array_keys($this->drivers) as $t) {
-            $merged = array_merge($merged, $this->getForType($t));
+            $merged = array_merge($merged, $this->getForType($t, $page, $search));
         }
 
         return $merged;
@@ -35,40 +36,49 @@ class UserListService
     public function clearCache(?string $type = null): void
     {
         if ($type !== null) {
-            Cache::forget($this->cacheKey($type));
+            $this->clearPagesForType($type);
             return;
         }
 
         foreach (array_keys($this->drivers) as $t) {
-            Cache::forget($this->cacheKey($t));
+            $this->clearPagesForType($t);
         }
     }
 
     // ------------------------------------------------------------------ //
 
-    private function getForType(string $type): array
+    private function getForType(string $type, int $page, string $search): array
     {
         $this->assertTypeExists($type);
 
+        // Skip cache when searching
+        if ($search !== '') {
+            return $this->resolveDriver($type)->fetch($page, self::PAGE_LIMIT, $search);
+        }
+
         return Cache::remember(
-            $this->cacheKey($type),
+            $this->cacheKey($type, $page),
             self::CACHE_TTL,
-            fn() => $this->resolveDriver($type)->fetch()
+            fn() => $this->resolveDriver($type)->fetch($page, self::PAGE_LIMIT, '')
         );
+    }
+
+    private function clearPagesForType(string $type): void
+    {
+        for ($p = 1; $p <= 20; $p++) {
+            Cache::forget($this->cacheKey($type, $p));
+        }
     }
 
     private function resolveDriver(string $type): UserDriverInterface
     {
         $class = $this->drivers[$type];
-
-        // Pass `type` into every driver.
-        // AgentUserDriver ignores it; UserTypeDriver uses it as the role filter.
         return app($class, ['type' => $type]);
     }
 
-    private function cacheKey(string $type): string
+    private function cacheKey(string $type, int $page): string
     {
-        return self::CACHE_PREFIX . ':' . $type;
+        return self::CACHE_PREFIX . ':' . $type . ':page:' . $page;
     }
 
     private function assertTypeExists(string $type): void

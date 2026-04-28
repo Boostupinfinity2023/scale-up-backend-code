@@ -14,30 +14,33 @@ class UserListController extends Controller
     ) {}
 
     /**
-     * GET /api/users/tree?type=agent
-     * GET /api/users/tree?type=dealer
-     * GET /api/users/tree       ← returns all types merged
+     * GET /api/users/tree?type=Agent&page=1&search=ali
      */
     public function tree(Request $request): JsonResponse
     {
-        $type = $request->query('type'); // nullable
+        $type   = $request->query('type');
+        $page   = max(1, (int) $request->query('page', 1));
+        $search = trim((string) $request->query('search', ''));
 
-        $data = $this->userListService->getUserTree($type);
+        $data = $this->userListService->getUserTree($type, $page, $search);
 
         return response()->json([
             'status' => true,
             'data'   => $data,
+            'meta'   => [
+                'page'     => $page,
+                'has_more' => count($data) === 50,
+            ],
         ]);
     }
 
     /**
-     * DELETE /api/users/cache?type=agent  ← bust one type
-     * DELETE /api/users/cache             ← bust all types
+     * DELETE /api/users/cache?type=Agent
+     * DELETE /api/users/cache
      */
     public function clearCache(Request $request): JsonResponse
     {
         $type = $request->query('type');
-
         $this->userListService->clearCache($type);
 
         return response()->json([

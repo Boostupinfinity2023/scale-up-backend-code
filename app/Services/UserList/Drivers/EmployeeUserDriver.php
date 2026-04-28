@@ -7,23 +7,21 @@ use Illuminate\Support\Facades\DB;
 
 class EmployeeUserDriver implements UserDriverInterface
 {
-    public function fetch(): array
+    public function fetch(int $page, int $limit, string $search = ''): array
     {
         return DB::table('users')
             ->where('status', 'active')
+            ->when($search, fn($q) => $q->where('user_name', 'like', "%{$search}%"))
             ->orderBy('user_name')
+            ->offset(($page - 1) * $limit)
+            ->limit($limit)
             ->get(['id', 'user_name as name'])
-            ->map(fn($row) => $this->normalize($row, 'agent'))
+            ->map(fn($row) => [
+                'id'          => $row->id,
+                'name'        => $row->name,
+                'profile_url' => null,
+                'children'    => [],
+            ])
             ->all();
-    }
-
-    private function normalize(object $row, string $type): array
-    {
-        return [
-            'id'          => $row->id,
-            'name'        => $row->name,
-            'profile_url' => null,
-            'children'    => [],
-        ];
     }
 }
