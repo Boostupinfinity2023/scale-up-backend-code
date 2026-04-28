@@ -8,10 +8,10 @@ use App\Models\Users\Visit_requirement;
 use Illuminate\Support\Facades\DB;
 use App\Services\Lead\LeadLogService;
 use App\Services\Visit\VisitNotification;
-
+use App\Services\Location\VisitLocationService;
 class Visit_Schedule
 {
-    protected  $module;
+    protected $module;
     public function __construct()
     {
         $this->module = new Visit_Schedule_module();
@@ -41,21 +41,28 @@ class Visit_Schedule
         DB::beginTransaction();
         try {
             $visit = $this->module::create([
-                'user_id'             => $data['user_id'],
-                'reference_type'      => $data['reference_type'],
-                'visit_type'          => $data['visit_type'],
-                'reference_id'        => $data['reference_id'],
-                'visit_mode'          => $data['visit_mode']  ?? 'visit',
-                'purpose'             => $data['purpose'] ?? 'Lead Visit',
-                'location'            => $data['location'] ?? null,
-                'followup_date_from'  => $data['followup_date_from'],
-                'followup_date_to'    => $data['followup_date_to'],
-                'time'                => $data['time'],
-                'status'              => $data['status'],
-                'priority'            => $data['priority'],
-                'created_by'          => auth()->id(),
+                'user_id' => $data['user_id'],
+                'reference_type' => $data['reference_type'],
+                'visit_type' => $data['visit_type'],
+                'reference_id' => $data['reference_id'],
+                'visit_mode' => $data['visit_mode'] ?? 'visit',
+                'purpose' => $data['purpose'] ?? 'Lead Visit',
+                'location' => $data['location'] ?? null,
+                'followup_date_from' => $data['followup_date_from'],
+                'followup_date_to' => $data['followup_date_to'],
+                'time' => $data['time'],
+                'status' => $data['status'],
+                'priority' => $data['priority'],
+                'created_by' => auth()->id(),
             ]);
-
+            $locationService = new VisitLocationService();
+            $locationService->store(
+                $data['user_id'],
+                $data['latitude'] ?? null,
+                $data['longitude'] ?? null,
+                $visit->id,
+                $data['visit_mode'] ?? 'visit'
+            );
             if ($data['reference_type'] === 'lead') {
                 $leadLogService = new LeadLogService();
                 $leadLogService->createLog(
@@ -84,21 +91,21 @@ class Visit_Schedule
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([
-                        'requirement'   => 'TATA Tiscon 550SD',
-                        'quantity'      => $req['quantity'],
+                        'requirement' => 'TATA Tiscon 550SD',
+                        'quantity' => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
-                        'source_type'   => $req['source_type'] ?? 'visit',
-                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'source_type' => $req['source_type'] ?? 'visit',
+                        'source_id' => $Visit_requirement ? $visit->id : $req['source_id'],
                         'assign_dealer' => $data['assign_dealer'] ?? null,
-                        'created_by'    => auth()->id(),
-                        'status'        => 'pending',
+                        'created_by' => auth()->id(),
+                        'status' => 'pending',
                     ]);
                 }
             }
             DB::commit();
 
             return [
-                'status'  => 'success',
+                'status' => 'success',
                 'message' => 'Visit successfully added.',
                 'visit_id' => $visit->id
             ];
@@ -117,10 +124,10 @@ class Visit_Schedule
 
             $comment = LeadComment::create([
                 'source_type' => $data['source_type'], // 'lead' or 'visit'
-                'source_id'   => $sourceId,            // lead_id OR visit_id
-                'parent_id'   => $data['parent_id'] ?? null, // reply support
-                'comment'     => $data['comment'],
-                'added_by'    => auth()->id(),
+                'source_id' => $sourceId,            // lead_id OR visit_id
+                'parent_id' => $data['parent_id'] ?? null, // reply support
+                'comment' => $data['comment'],
+                'added_by' => auth()->id(),
             ]);
 
             if ($data['source_type'] === 'lead' && !isset($data['parent_id'])) {
@@ -146,19 +153,19 @@ class Visit_Schedule
         DB::beginTransaction();
         try {
             $visit = $this->module::create([
-                'user_id'             => $data['user_id'],
-                'reference_type'      => $data['reference_type'],
-                'visit_type'          => $data['visit_type'],
-                'reference_id'        => $data['reference_id'],
-                'visit_mode'          => $data['visit_mode']  ?? 'visit',
-                'purpose'             => $data['purpose'] ?? 'Lead Visit',
-                'location'            => $data['location'] ?? null,
-                'followup_date_from'  => $data['followup_date_from'],
-                'followup_date_to'    => $data['followup_date_to'],
-                'time'                => $data['time'],
-                'status'              => $data['status'],
-                'priority'            => $data['priority'],
-                'created_by'          => auth()->id(),
+                'user_id' => $data['user_id'],
+                'reference_type' => $data['reference_type'],
+                'visit_type' => $data['visit_type'],
+                'reference_id' => $data['reference_id'],
+                'visit_mode' => $data['visit_mode'] ?? 'visit',
+                'purpose' => $data['purpose'] ?? 'Lead Visit',
+                'location' => $data['location'] ?? null,
+                'followup_date_from' => $data['followup_date_from'],
+                'followup_date_to' => $data['followup_date_to'],
+                'time' => $data['time'],
+                'status' => $data['status'],
+                'priority' => $data['priority'],
+                'created_by' => auth()->id(),
             ]);
 
             if ($data['reference_type'] === 'lead') {
@@ -187,21 +194,21 @@ class Visit_Schedule
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([
-                        'requirement'   => 'TATA Tiscon 550SD',
-                        'quantity'      => $req['quantity'],
+                        'requirement' => 'TATA Tiscon 550SD',
+                        'quantity' => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
-                        'source_type'   => $req['source_type'] ?? 'visit',
-                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'source_type' => $req['source_type'] ?? 'visit',
+                        'source_id' => $Visit_requirement ? $visit->id : $req['source_id'],
                         'assign_dealer' => $data['assign_dealer'] ?? null,
-                        'created_by'    => auth()->id(),
-                        'status'        => 'pending',
+                        'created_by' => auth()->id(),
+                        'status' => 'pending',
                     ]);
                 }
             }
             DB::commit();
 
             return [
-                'status'  => 'success',
+                'status' => 'success',
                 'message' => 'Visit successfully added.',
                 'visit_id' => $visit->id
             ];
@@ -211,23 +218,23 @@ class Visit_Schedule
         }
     }
     public function createVisitsAGENT(array $data, $Visit_requirement = true)
-     {
+    {
         DB::beginTransaction();
         try {
             $visit = $this->module::create([
-                'user_id'             => $data['user_id'],
-                'reference_type'      => $data['reference_type'],
-                'visit_type'          => $data['visit_type'],
-                'reference_id'        => $data['reference_id'],
-                'visit_mode'          => $data['visit_mode']  ?? 'visit',
-                'purpose'             => $data['purpose'] ?? 'Lead Visit',
-                'location'            => $data['location'] ?? null,
-                'followup_date_from'  => $data['followup_date_from'],
-                'followup_date_to'    => $data['followup_date_to'],
-                'time'                => $data['time'],
-                'status'              => $data['status'],
-                'priority'            => $data['priority'],
-                'created_by'          => auth()->id(),
+                'user_id' => $data['user_id'],
+                'reference_type' => $data['reference_type'],
+                'visit_type' => $data['visit_type'],
+                'reference_id' => $data['reference_id'],
+                'visit_mode' => $data['visit_mode'] ?? 'visit',
+                'purpose' => $data['purpose'] ?? 'Lead Visit',
+                'location' => $data['location'] ?? null,
+                'followup_date_from' => $data['followup_date_from'],
+                'followup_date_to' => $data['followup_date_to'],
+                'time' => $data['time'],
+                'status' => $data['status'],
+                'priority' => $data['priority'],
+                'created_by' => auth()->id(),
             ]);
 
             if ($data['reference_type'] === 'lead') {
@@ -256,21 +263,21 @@ class Visit_Schedule
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
                     Visit_requirement::create([
-                        'requirement'   => 'TATA Tiscon 550SD',
-                        'quantity'      => $req['quantity'],
+                        'requirement' => 'TATA Tiscon 550SD',
+                        'quantity' => $req['quantity'],
                         'quantity_type' => $req['quantity_type'],
-                        'source_type'   => $req['source_type'] ?? 'visit',
-                        'source_id'     => $Visit_requirement ? $visit->id : $req['source_id'],
+                        'source_type' => $req['source_type'] ?? 'visit',
+                        'source_id' => $Visit_requirement ? $visit->id : $req['source_id'],
                         'assign_dealer' => $data['assign_dealer'] ?? null,
-                        'created_by'    => auth()->id(),
-                        'status'        => 'pending',
+                        'created_by' => auth()->id(),
+                        'status' => 'pending',
                     ]);
                 }
             }
             DB::commit();
 
             return [
-                'status'  => 'success',
+                'status' => 'success',
                 'message' => 'Visit successfully added.',
                 'visit_id' => $visit->id
             ];
@@ -282,8 +289,8 @@ class Visit_Schedule
 
     public function getPagination()
     {
-        $limit  = request()->get('limit', 10);
-        $page   = request()->get('page', 1);
+        $limit = request()->get('limit', 10);
+        $page = request()->get('page', 1);
         $offset = ($page - 1) * $limit;
 
         return compact('limit', 'page', 'offset');
@@ -348,10 +355,10 @@ class Visit_Schedule
 
                     // Visit based
                     ->orWhere(function ($q2) use ($referenceType, $referenceId) {
-                        $q2->where('rb.source_type', 'visit')
-                            ->where('vs.reference_type', $referenceType)
-                            ->where('vs.reference_id', $referenceId);
-                    });
+                    $q2->where('rb.source_type', 'visit')
+                        ->where('vs.reference_type', $referenceType)
+                        ->where('vs.reference_id', $referenceId);
+                });
             });
 
         $total = (clone $baseQuery)->count();

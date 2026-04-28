@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\UserLocation;
+use App\Services\Users\UserService;
 
 class LocationController extends Controller
 {
+
     public function updateLocation(Request $request)
     {
         // Validation (better than manual if condition)
@@ -102,7 +104,7 @@ class LocationController extends Controller
             $locations = UserLocation::where('user_id', $user_id)
                 ->whereDate('created_at', $date)
                 ->orderBy('created_at')
-                ->get(['id', 'latitude', 'longitude', 'created_at']);
+                ->get(['id', 'latitude', 'longitude', 'created_at', 'relation_id', 'relation_type']);
 
             if ($locations->isEmpty()) {
                 return response()->json([
@@ -116,6 +118,28 @@ class LocationController extends Controller
                     ],
                 ], 200);
             }
+           $visitService = app(UserService::class);
+
+            $locations = $locations->map(function ($loc) use ($visitService) {
+
+                if (!empty($loc->relation_id)) {
+
+                    try {
+                        $visitData = $visitService->visit_location_information($loc->relation_id);
+
+                        $loc->relation_data = $visitData['data'] ?? null;
+
+                    } catch (\Exception $e) {
+                        \Log::error($e);
+                        $loc->relation_data = null;
+                    }
+
+                } else {
+                    $loc->relation_data = null;
+                }
+
+                return $loc;
+            });
 
             $totalKm = 0.0;
             for ($i = 1; $i < $locations->count(); $i++) {
