@@ -128,7 +128,8 @@ class ValidationServer
                     'users.user_name as full_name',
                     'users.email',
                     'users.contact_number as phone',
-                    'usr_roles.role_name as user_role'
+                    'usr_roles.role_name as user_role',
+                    'usr_roles.role_code'
                 ],
                 'joins' => [
                     [
@@ -154,10 +155,11 @@ class ValidationServer
                 "email"      => $user->email ?? "",
                 "profile_url" => $user->profile_url ?? "", // if exists
                 "phone"      => $user->phone ?? "",
+                "role_code"  => $user->role_code ?? "",
                 "user_role"  => $user->user_role ?? "",
             ];
         } catch (\Exception $e) {
-            \Log::error('Failed to get user data: ' . $e->getMessage());
+            return null;
         }
     }
 
@@ -175,14 +177,12 @@ class ValidationServer
                 throw new \Exception("Authentication required: Bearer token not provided");
             }
 
-            // Get authenticated user (assuming middleware already validated JWT)
             $user = $request->attributes->get('jwt_user');
 
             if (!$user || !isset($user->secret_key)) {
                 throw new \Exception("Invalid authentication context");
             }
 
-            // Fetch session data
             $tableService = new table();
             $sessionResult = $tableService->getTableData([
                 'table' => 'session_storage_bucket',
@@ -221,14 +221,8 @@ class ValidationServer
                 'session_ip' => $sessionData->ip ?? 'Unknown',
             ]);
 
-            // Security check: Compare current IP with session IP (optional)
             $currentIp = $request->ip();
             if ($currentIp !== ($sessionData->ip ?? '')) {
-                \Log::warning("IP mismatch detected", [
-                    'user_id' => $user->id ?? 'unknown',
-                    'session_ip' => $sessionData->ip ?? '',
-                    'current_ip' => $currentIp,
-                ]);
                 // Optionally throw exception for strict IP validation
             }
 
@@ -247,10 +241,6 @@ class ValidationServer
                 ],
             ];
         } catch (\Exception $e) {
-            \Log::error('Validation Error: ' . $e->getMessage(), [
-                'trace' => $e->getTraceAsString()
-            ]);
-
             throw $e;
         }
     }

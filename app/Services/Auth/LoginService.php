@@ -55,7 +55,7 @@ class LoginService
 
         $userData = $userData->first();
 
-        if ($userData->role_id !== 9) //9
+        if (!in_array($userData->role_id, [9, 10])) //9
         {
             throw new Exception('Access restricted: Only authorized Super Admin can access this application.', 403);
         }
