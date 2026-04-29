@@ -8,7 +8,7 @@ class UserListService
 {
     private const CACHE_TTL    = 3600;
     private const CACHE_PREFIX = 'user_list';
-    private const PAGE_LIMIT   = 10;
+    private const PAGE_LIMIT   = 100;
 
     private array $drivers = [
         'Employee'  => Drivers\EmployeeUserDriver::class,
@@ -18,6 +18,12 @@ class UserListService
         'Mason'     => Drivers\DealerUserDriver::class,
         'lead'      => Drivers\LeadDriver::class,
     ];
+
+    public function findById(string $type, int|string $id): ?array
+    {
+        $this->assertTypeExists($type);
+        return $this->resolveDriver($type)->findById($id);
+    }
 
     public function getUserTree(?string $type = null, int $page = 1, string $search = ''): array
     {

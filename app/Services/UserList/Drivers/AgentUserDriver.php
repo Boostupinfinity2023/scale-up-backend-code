@@ -7,6 +7,22 @@ use Illuminate\Support\Facades\DB;
 
 class AgentUserDriver implements UserDriverInterface
 {
+    public function findById(int|string $id): ?array
+    {
+        $row = DB::table('users')
+            ->where('id', $id)
+            ->first(['id', 'user_name as name']);
+
+        if (!$row) return null;
+
+        return [
+            'id'          => $row->id,
+            'name'        => $row->name,
+            'profile_url' => null,
+            'children'    => [],
+        ];
+    }
+
     public function fetch(int $page, int $limit, string $search = ''): array
     {
         return DB::table('users')

@@ -16,5 +16,6 @@ Route::prefix('v1')
         Route::post('/documents/reupload', [UserController::class, 'reupload']);
 
         Route::get('/tree/users', [UserListController::class, 'tree']);
-        Route::delete('/tree/users/cache', [UserListController::class, 'clearCache']);
+        Route::get('/tree/users/find', [UserListController::class, 'findById']);
+        Route::get('/tree/users/cache', [UserListController::class, 'clearCache']);
     });

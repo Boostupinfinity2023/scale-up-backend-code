@@ -298,9 +298,10 @@ class UserService
     function visit_list()
     {
         try {
-            $userId = (int) request()->get("user_id") ?? NULL;
+            $userId = (int) request()->get("user_id") ?? null;
             $filters = request()->post("filter");
             $view = request()->get('view') ?? null;
+
             if ($view === 'kpi') {
                 return [
                     'status' => 'success',
@@ -310,37 +311,32 @@ class UserService
                     'kpi' => (new kpi)->visits(),
                 ];
             }
-            $cleanFilters = array_filter(
-                [
-                    "visit_schedules.id" => $filters["id"] ?? null,
-                    "visit_schedules.reference_id" => $filters["source_id"] ?? null,
-                    "visit_schedules.visit_type" => $filters["visit_type"] ?? null,
-                    "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
-                    "visit_schedules.reference_type" => $filters["visit_entries_type"] ?? null,
-                    "visit_schedules.priority" => $filters["priority"] ?? null,
-                    "visit_schedules.followup_date_from" =>
-                        !empty($filters["dateRange"]["from"])
-                        ? [">=" => $filters["dateRange"]["from"]]
-                        : null,
-                    "visit_schedules.followup_date_to" =>
-                        !empty($filters["dateRange"]["to"])
-                        ? ["<=" => $filters["dateRange"]["to"]]
-                        : null,
-                ],
-                function ($value) {
-                    if ($value === null || $value === "") {
-                        return false;
-                    }
-                    if (
-                        is_array($value) &&
-                        isset($value["like"]) &&
-                        empty($value["like"])
-                    ) {
-                        return false;
-                    }
-                    return true;
+
+            $cleanFilters = array_filter([
+                "visit_schedules.id" => $filters["id"] ?? null,
+                "visit_schedules.reference_id" => $filters["source_id"] ?? null,
+                "visit_schedules.visit_type" => !empty($filters["visit_type"]) ? trim($filters["visit_type"]) : null,
+                "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
+                "visit_schedules.reference_type" => !empty($filters["visit_entries_type"]) ? trim($filters["visit_entries_type"]) : null,
+                "visit_schedules.priority" => $filters["priority"] ?? null,
+                "visit_schedules.followup_date_from" =>
+                !empty($filters["dateRange"]["from"])
+                    ? [">=" => $filters["dateRange"]["from"]]
+                    : null,
+                "visit_schedules.followup_date_to" =>
+                !empty($filters["dateRange"]["to"])
+                    ? ["<=" => $filters["dateRange"]["to"]]
+                    : null,
+            ], function ($value) {
+                if ($value === null || $value === "") {
+                    return false;
                 }
-            );
+                if (is_array($value) && isset($value["like"]) && empty($value["like"])) {
+                    return false;
+                }
+                return true;
+            });
+
             $list = (new \App\Services\Global_Service\table())->getTableData([
                 'table' => 'visit_schedules',
                 'select' => [
@@ -360,14 +356,14 @@ class UserService
                     'visit_schedules.created_at',
 
                     DB::raw("
-                        CASE 
-                            WHEN visit_schedules.reference_type = 'company' 
-                                THEN companies.owner_name
-                            WHEN visit_schedules.reference_type = 'lead' 
-                                THEN leads.customer_name
-                            ELSE NULL
-                            END AS customer_name
-                        "),
+                    CASE 
+                        WHEN visit_schedules.reference_type = 'lead' THEN leads.customer_name
+                        WHEN visit_schedules.reference_type = 'Dealer' THEN companies.owner_name
+                        WHEN visit_schedules.reference_type = 'Architect' THEN companies.owner_name
+                        WHEN visit_schedules.reference_type = 'Mason' THEN companies.owner_name
+                        ELSE NULL
+                    END AS customer_name
+                "),
 
                     'visit_schedules_status.text_color',
                     'visit_schedules_status.bg_color',
@@ -394,11 +390,13 @@ class UserService
                         'table' => 'visit_schedules_status',
                         'on' => ['visit_schedules_status.id', '=', 'visit_schedules.status'],
                     ],
+
                     [
                         'type' => 'left',
                         'table' => 'users',
                         'on' => ['users.id', '=', 'visit_schedules.user_id'],
                     ],
+
                     [
                         'type' => 'left',
                         'table' => 'leads',
@@ -407,16 +405,17 @@ class UserService
                             ['visit_schedules.reference_type', '=', 'lead']
                         ]
                     ],
+
                     [
                         'type' => 'left',
                         'table' => 'companies',
-                        'on' => ['visit_schedules.reference_type', '=', DB::raw("'company'")],
-                        'additional_on' => [
-                            ['visit_schedules.reference_id', '=', 'companies.id']
-                        ]
+                        'on' => ['companies.id', '=', 'visit_schedules.reference_id'],
+                        'where_raw' => "visit_schedules.reference_type IN ('Dealer','Architect','Mason')"
                     ]
                 ],
+
                 'filters' => $cleanFilters,
+
                 'group_by' => [
                     'visit_schedules.id',
                     'visit_schedules.purpose',
@@ -441,6 +440,7 @@ class UserService
                     'leads.customer_name'
                 ],
             ]);
+
             return [
                 'status' => 'success',
                 'message' => 'record fetch successfully.',
@@ -774,12 +774,12 @@ class UserService
                     "visit_schedules.priority" => $filters["priority"] ?? null,
 
                     "visit_schedules.followup_date_from" =>
-                        !empty($filters["dateRange"]["from"])
+                    !empty($filters["dateRange"]["from"])
                         ? [">=" => $filters["dateRange"]["from"]]
                         : null,
 
                     "visit_schedules.followup_date_to" =>
-                        !empty($filters["dateRange"]["to"])
+                    !empty($filters["dateRange"]["to"])
                         ? ["<=" => $filters["dateRange"]["to"]]
                         : null,
                 ],
@@ -921,7 +921,6 @@ class UserService
                 'data' => $list['data'] ?? [],
                 'meta' => $list['meta'] ?? []
             ];
-
         } catch (\Exception $e) {
             throw $e;
         }
@@ -1151,7 +1150,6 @@ class UserService
                 'message' => 'fetch data successfully.',
                 'data' => $find_information
             ];
-
         } catch (\Exception $e) {
             throw $e;
         }
@@ -1401,7 +1399,6 @@ class UserService
                 'data' => $list['data'] ?? [],
                 'meta' => $list['meta'] ?? []
             ];
-
         } catch (\Exception $e) {
             throw $e;
         }
