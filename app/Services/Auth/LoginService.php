@@ -46,11 +46,25 @@ class LoginService
 
         // Get user data
         $userData = DB::table("users")
-            ->select($this->selectValues)
-            ->where('email', $this->emailAddress);
+            ->select([
+                'users.user_name',
+                'users.contact_number',
+                'users.email',
+                'users.id',
+                'users.device_name',
+                'users.device_id',
+                'users.password',
+                'users.role_id',
+                'users.last_modification_ip',
+                'users.status',
+                'users.attempted_wrong_passwords',
+                'usr_roles.role_code'
+            ])
+            ->join('usr_roles', 'usr_roles.id', '=', 'users.role_id')
+            ->where('users.email', $this->emailAddress);
 
         if ($this->role_id !== null) {
-            $userData = $userData->where('role_id', $this->role_id);
+            $userData = $userData->where('users.role_id', $this->role_id);
         }
 
         $userData = $userData->first();
@@ -343,7 +357,8 @@ class LoginService
                     'user_id' => $this->userData->id,
                     'user_name' => $this->userData->user_name,
                     'email' => $this->userData->email,
-                    'contact_number' => $this->userData->contact_number
+                    'contact_number' => $this->userData->contact_number,
+                    'role_code' => $this->userData->role_code
                 ]
             ]
         ];
