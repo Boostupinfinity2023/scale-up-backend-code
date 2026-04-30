@@ -27,7 +27,6 @@ class LeadUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-
             // Customer Details
             'customer_name' => 'required|string|max:255',
             'phone_number' => 'required|string|max:20',
@@ -45,7 +44,6 @@ class LeadUpdateRequest extends FormRequest
             'stage_of_construction' => 'required|string',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:Hot,Warm,Cold',
-
 
             // Deal Volume
             'deal_quantity' => 'nullable|numeric',
