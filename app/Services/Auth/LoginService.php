@@ -292,14 +292,6 @@ class LoginService
         $expiresAt = $now + $expiresIn;
         $secretKey = (string) \Illuminate\Support\Str::uuid();
 
-        // Debug: Log the times
-        \Log::info('Token Generation', [
-            'current_time' => $now,
-            'expires_in' => $expiresIn,
-            'expires_at' => $expiresAt,
-            'expires_at_human' => date('Y-m-d H:i:s', $expiresAt)
-        ]);
-
         $payload = array_merge([
             'iss' => config('app.url'),
             'sub' => (string) $userId,
