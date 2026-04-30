@@ -56,7 +56,7 @@ class LeadUpdateRequest extends FormRequest
             'assign_dealer' => 'required|exists:companies,id',
 
             // Lead Source
-            'lead_source_type' => 'required|in:Dealer,Architect,Mason,Own',
+            'lead_source_type' => 'required|in:Dealer,Architect,Mason,Self',
             'lead_source_id' => 'nullable|exists:companies,id',
 
             // Purchase Date
