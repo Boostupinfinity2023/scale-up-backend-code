@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use App\Services\ReportGenerate\Exports\LeadExportReport;
 
 class Report
 {
@@ -40,16 +41,16 @@ class Report
 
         // Process report in background (for immediate response)
         $processed = 0;
-        
+
         // Store data temporarily
         $tempFile = tempnam(sys_get_temp_dir(), 'report_');
         $handle = fopen($tempFile, 'w');
 
         // Set progress callback
-        $this->progressCallback = function($count) use ($total, &$processed) {
+        $this->progressCallback = function ($count) use ($total, &$processed) {
             $processed += $count;
             $percentage = $total > 0 ? round(($processed / $total) * 100, 2) : 0;
-            
+
             $this->updateProgress([
                 'status' => 'processing',
                 'total' => $total,
@@ -61,7 +62,7 @@ class Report
         try {
             // Generate report
             match ($reportBy) {
-                'leads_data' => $this->exportLeads($handle, $filters),
+                'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
                 'expenses' => $this->exportExpensess($handle, $filters),
                 'user_record' => $this->exportUser($handle, $filters),
                 default => throw new \Exception('Unsupported report'),
@@ -82,7 +83,6 @@ class Report
                 'file' => $fileContent,
                 'filename' => $reportBy . '_report.csv'
             ]);
-
         } catch (\Exception $e) {
             $this->updateProgress([
                 'status' => 'failed',
@@ -120,8 +120,8 @@ class Report
     {
         if ($this->sessionId) {
             Cache::put(
-                "report_progress_{$this->sessionId}", 
-                $data, 
+                "report_progress_{$this->sessionId}",
+                $data,
                 now()->addMinutes(30)
             );
         }
@@ -137,17 +137,16 @@ class Report
             $handle = fopen('php://output', 'w');
 
             match ($reportBy) {
-                'leads_data' => $this->exportLeads($handle, $filters),
+                'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
                 'expenses' => $this->exportExpensess($handle, $filters),
                 'user_record' => $this->exportUser($handle, $filters),
                 default => abort(400, 'Unsupported report'),
             };
 
             fclose($handle);
-
         }, 200, [
             'Content-Type'        => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="'.$reportBy.'_report.csv"',
+            'Content-Disposition' => 'attachment; filename="' . $reportBy . '_report.csv"',
             'Cache-Control'       => 'no-store, no-cache',
         ]);
     }
@@ -158,89 +157,13 @@ class Report
     private function getTotalCount(string $reportBy, array $filters): int
     {
         return match ($reportBy) {
-            'leads_data' => $this->getLeadsCount($filters),
+            'leads_data' => (new LeadExportReport())->getCount($filters),
             'expenses' => DB::table('cmp_expense')->count(),
             'user_record' => DB::table('users')->count(),
             default => 0,
         };
     }
 
-    private function getLeadsCount(array $filters): int
-    {
-        return DB::table('leads')
-            ->when(!empty($filters['leadId']), fn ($q) =>
-                $q->where('id', trim($filters['leadId']))
-            )
-            ->when(!empty($filters['customerName']), fn ($q) =>
-                $q->where('customer_name', 'like', '%' . trim($filters['customerName']) . '%')
-            )
-            ->when(!empty($filters['phoneNumber']), fn ($q) =>
-                $q->where('phone_number', trim($filters['phoneNumber']))
-            )
-            ->when(!empty($filters['email']), fn ($q) =>
-                $q->where('email', trim($filters['email']))
-            )
-            ->when(
-                isset($filters['dateRange']['from'], $filters['dateRange']['to']),
-                fn ($q) => $q->whereBetween('created_at', [
-                    $filters['dateRange']['from'],
-                    $filters['dateRange']['to'],
-                ])
-            )
-            ->count();
-    }
-
-    /**
-     * LEADS REPORT
-     */
-    private function exportLeads($handle, array $filters)
-    {
-        fputcsv($handle, [
-            'Lead ID',
-            'Customer Name',
-            'Phone',
-            'Email',
-            'Created At'
-        ]);
-
-        DB::table('leads')
-            ->when(!empty($filters['leadId']), fn ($q) =>
-                $q->where('id', trim($filters['leadId']))
-            )
-            ->when(!empty($filters['customerName']), fn ($q) =>
-                $q->where('customer_name', 'like', '%' . trim($filters['customerName']) . '%')
-            )
-            ->when(!empty($filters['phoneNumber']), fn ($q) =>
-                $q->where('phone_number', trim($filters['phoneNumber']))
-            )
-            ->when(!empty($filters['email']), fn ($q) =>
-                $q->where('email', trim($filters['email']))
-            )
-            ->when(
-                isset($filters['dateRange']['from'], $filters['dateRange']['to']),
-                fn ($q) => $q->whereBetween('created_at', [
-                    $filters['dateRange']['from'],
-                    $filters['dateRange']['to'],
-                ])
-            )
-            ->orderBy('id')
-            ->chunk(500, function ($rows) use ($handle) {
-                foreach ($rows as $row) {
-                    fputcsv($handle, [
-                        $row->id,
-                        $row->customer_name,
-                        $row->phone_number,
-                        $row->email,
-                        $row->created_at,
-                    ]);
-                }
-                
-                if ($this->progressCallback) {
-                    call_user_func($this->progressCallback, count($rows));
-                }
-            });
-    }
-    
     /**
      * Expense Report
      */
@@ -256,7 +179,7 @@ class Report
             'Status',
             'Created at',
         ]);
-        
+
         DB::table('cmp_expense')
             ->orderBy('id')
             ->chunk(500, function ($rows) use ($handle) {
@@ -272,13 +195,13 @@ class Report
                         $row->created_at,
                     ]);
                 }
-                
+
                 if ($this->progressCallback) {
                     call_user_func($this->progressCallback, count($rows));
                 }
             });
     }
-    
+
     /**
      * User Report
      */
@@ -294,7 +217,7 @@ class Report
             'Status',
             'Created at',
         ]);
-        
+
         DB::table('users')
             ->orderBy('id')
             ->chunk(5, function ($rows) use ($handle) {
@@ -310,7 +233,7 @@ class Report
                         $row->created_at,
                     ]);
                 }
-                
+
                 if ($this->progressCallback) {
                     call_user_func($this->progressCallback, count($rows));
                 }

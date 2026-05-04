@@ -354,7 +354,7 @@ class LeadService
                 : null,
 
             'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])
-                ? ["between" => [$filters['dateRange']['from'], $filters['dateRange']['to']]]
+                ? ["between" => [$filters['dateRange']['from'] . " 00:00:00", $filters['dateRange']['to'] . " 23:59:59"]]
                 : null,
 
         ], function ($value) {
