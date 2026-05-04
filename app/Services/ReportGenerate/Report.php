@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use App\Services\ReportGenerate\Exports\LeadExportReport;
+use App\Services\ReportGenerate\Exports\AttendanceExportReport;
 
 class Report
 {
@@ -65,6 +66,7 @@ class Report
                 'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
                 'expenses' => $this->exportExpensess($handle, $filters),
                 'user_record' => $this->exportUser($handle, $filters),
+                'attendance_sheet' => (new AttendanceExportReport($this->progressCallback))->export($handle, $filters),
                 default => throw new \Exception('Unsupported report'),
             };
 
@@ -140,6 +142,7 @@ class Report
                 'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
                 'expenses' => $this->exportExpensess($handle, $filters),
                 'user_record' => $this->exportUser($handle, $filters),
+                'attendance_sheet' => (new AttendanceExportReport($this->progressCallback))->export($handle, $filters),
                 default => abort(400, 'Unsupported report'),
             };
 
@@ -160,6 +163,7 @@ class Report
             'leads_data' => (new LeadExportReport())->getCount($filters),
             'expenses' => DB::table('cmp_expense')->count(),
             'user_record' => DB::table('users')->count(),
+            'attendance_sheet' => (new AttendanceExportReport())->getCount($filters),
             default => 0,
         };
     }

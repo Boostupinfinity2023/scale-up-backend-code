@@ -78,8 +78,8 @@ class LeadExportReport
             'Lead Verify Status',
             'Lead Assigned Name',
             'Lead Assigned phone',
-            'Convered by Dealer code',
-            'converted by Dealer name',
+            'Converted by Dealer code',
+            'Converted by Dealer name',
             'Dealer District'
         ]);
 
@@ -91,36 +91,39 @@ class LeadExportReport
 
             // Lead Creator Log
             ->leftJoin(DB::raw('(
-            SELECT lc1.*
-            FROM lead_logs lc1
-            INNER JOIN (
-                SELECT lead_id, MAX(id) as max_id
-                FROM lead_logs
-                WHERE type = "lead_created"
-                GROUP BY lead_id
-            ) lc2 ON lc1.id = lc2.max_id
-        ) as created_log'), 'created_log.lead_id', '=', 'leads.id')
-
-            ->leftJoin('users as created_user', 'created_user.id', '=', 'created_log.user_id')
-
-            // Latest Comment Log
-            ->leftJoin(DB::raw('(
-                SELECT cm1.*
-                FROM lead_logs cm1
+                SELECT lc1.*
+                FROM lead_logs lc1
                 INNER JOIN (
                     SELECT lead_id, MAX(id) as max_id
                     FROM lead_logs
-                    WHERE type = "comment_added"
+                    WHERE type = "lead_created"
                     GROUP BY lead_id
-                ) cm2 ON cm1.id = cm2.max_id
-        ) as latest_comment_log'), 'latest_comment_log.lead_id', '=', 'leads.id')
+                ) lc2 ON lc1.id = lc2.max_id
+            ) as created_log'), 'created_log.lead_id', '=', 'leads.id')
 
-            ->leftJoin('users as updated_user', 'updated_user.id', '=', 'latest_comment_log.user_id')
+            ->leftJoin('users as created_user', 'created_user.id', '=', 'created_log.user_id')
+
+            // Latest Activity Log (UPDATED)
+            ->leftJoin(DB::raw('(
+                SELECT la1.*
+                FROM lead_logs la1
+                INNER JOIN (
+                    SELECT lead_id, MAX(id) as max_id
+                    FROM lead_logs
+                    WHERE type IN ("lead_created","visit_created","comment_added","requirement_added","lead_status_updated")
+                    GROUP BY lead_id
+                ) la2 ON la1.id = la2.max_id
+            ) as latest_activity_log'), 'latest_activity_log.lead_id', '=', 'leads.id')
+
+            ->leftJoin('users as updated_user', 'updated_user.id', '=', 'latest_activity_log.user_id')
+
+            // Join lead_comments for comment_added
+            ->leftJoin('lead_comments as lc', 'lc.id', '=', 'latest_activity_log.reference_id')
 
             // Assigned Company
             ->leftJoin('companies as assigned_company', 'assigned_company.id', '=', 'leads.assign_dealer')
 
-            // Lead Source Company
+            // Source Company
             ->leftJoin('companies as source_company', 'source_company.id', '=', 'leads.lead_source_id')
 
             ->when(
@@ -164,8 +167,11 @@ class LeadExportReport
 
                 'updated_user.user_name as updated_by_name',
 
-                'latest_comment_log.description as latest_comment',
-                'latest_comment_log.created_at as latest_activity_date',
+                // Latest Activity fields
+                'latest_activity_log.type as latest_activity_type',
+                'latest_activity_log.description as latest_activity_description',
+                'latest_activity_log.created_at as latest_activity_date',
+                'lc.comment as latest_comment_text',
 
                 'assigned_company.owner_name as assigned_company_name',
                 'assigned_company.phone as assigned_company_phone',
@@ -178,6 +184,9 @@ class LeadExportReport
             ->chunk(300, function ($rows) use ($handle, &$sr) {
 
                 foreach ($rows as $row) {
+
+                    $latestActivity = $this->formatLatestActivity($row);
+
                     fputcsv($handle, [
                         $sr++,
                         $row->id,
@@ -194,8 +203,8 @@ class LeadExportReport
                         $row->assigned_name,
                         $this->resolveRole($row->assigned_role),
                         $row->client_interest,
-                        $row->latest_comment,
-                        $row->remarks,
+                        $row->latest_comment_text,
+                        $latestActivity,
                         $row->created_by_name,
                         $this->resolveRole($row->created_by_role),
                         $row->created_by_name,
@@ -218,6 +227,29 @@ class LeadExportReport
                     call_user_func($this->progressCallback, count($rows));
                 }
             });
+    }
+
+    private function formatLatestActivity($row): string
+    {
+        switch ($row->latest_activity_type) {
+            case 'lead_created':
+                return 'Lead Created';
+
+            case 'visit_created':
+                return 'Visit Created';
+
+            case 'comment_added':
+                return $row->latest_comment_text ?? 'Comment Added';
+
+            case 'requirement_added':
+                return 'Requirement Added';
+
+            case 'lead_status_updated':
+                return $row->latest_activity_description ?? 'Status Updated';
+
+            default:
+                return 'N/A';
+        }
     }
 
     private function resolveRole($roleId): string

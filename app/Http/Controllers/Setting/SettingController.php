@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers\setting;
 
 use App\Http\Requests\Setting\SettingsetRateRequest;
@@ -19,56 +20,49 @@ class SettingController
 
     public function setRates(SettingsetRateRequest $request)
     {
-        try
-        {
+        try {
             $settingServices = $this->settingServices->store($request->validated());
             return $this->successResponse(
                 $settingServices['data'] ?? [],
                 $settingServices['message'] ?? "Rate settings saved successfully.",
                 201
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
+
     public function updateSetKm(SettingsetRateRequest $request)
     {
-        try
-        {
+        try {
             $settingServices = $this->settingServices->setKmupdate($request->validated());
             return $this->successResponse(
                 $settingServices['data'] ?? [],
                 $settingServices['message'] ?? "Rate settings update successfully.",
                 201
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
+
     public function getchargePerKm()
     {
-        try
-        {
+        try {
             $settingServices = $this->settingServices->getchargePerKm();
             return $this->successResponse(
                 $settingServices['data'] ?? [],
                 $settingServices['message'] ?? "Rate settings get successfully.",
                 201
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
+
     public function getuserLogs()
     {
-        try
-        {
+        try {
             $getLogs = (new \App\Services\Setting\SystemLogs())->getLogs();
             return $this->successResponse(
                 $getLogs['data'] ?? [],
@@ -76,32 +70,28 @@ class SettingController
                 200,
                 $getLogs['meta'] ?? []
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
+
     public function setRoles(settingRoles $request)
     {
-        try
-        {
+        try {
             $storeRoles = (new \App\Services\Setting\Roles())->store($request->validated());
             return $this->successResponse(
                 $storeRoles['data'] ?? [],
                 $storeRoles['message'] ?? "system role create successfully.",
                 200
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
+
     public function getRoles()
     {
-       try
-        {
+        try {
             $getRoles = (new \App\Services\Setting\Roles())->get();
             return $this->successResponse(
                 $getRoles['data'] ?? [],
@@ -109,36 +99,33 @@ class SettingController
                 200,
                 $getRoles['meta'] ?? []
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
-        } 
+        }
     }
-    public function updateRoles($role_id , settingRoles $request)
+    public function updateRoles($role_id, settingRoles $request)
     {
-        try
-        {
-            $storeRoles = (new \App\Services\Setting\Roles())->update($role_id , $request->validated());
+        try {
+            $storeRoles = (new \App\Services\Setting\Roles())->update($role_id, $request->validated());
             return $this->successResponse(
                 $storeRoles['data'] ?? [],
                 $storeRoles['message'] ?? "system role update successfully.",
                 200
             );
-        }catch(\Exception $e)
-        {
+        } catch (\Exception $e) {
             throw $e;
         }
     }
-    
-     public function userReportGenerate()
+
+    public function userReportGenerate()
     {
         try {
             $allowParam = [
                 'leads_data',
+                'attendance_sheet',
                 'leads_activity',
                 'user_record',
                 'expenses',
-                'attendance',
                 'user-activity'
             ];
 
@@ -159,7 +146,7 @@ class SettingController
             // Use progress tracking if requested (POST method)
             if ($withProgress) {
                 $result = $service->generateWithProgress($reportCreate, $filters);
-                
+
                 return response()->json([
                     'success' => true,
                     'session_id' => $result['session_id'],
@@ -169,7 +156,6 @@ class SettingController
 
             // Standard CSV download (GET method)
             return $service->generate($reportCreate, $filters);
-
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
@@ -177,7 +163,7 @@ class SettingController
             ], 500);
         }
     }
-    
+
     /**
      * Get report generation progress
      */
@@ -188,7 +174,6 @@ class SettingController
             $progress = $service->getProgress($sessionId);
 
             return response()->json($progress);
-
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
