@@ -221,8 +221,8 @@ class LeadService
 
         if (!empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])) {
             $query->whereBetween('leads.created_at', [
-                $filters['dateRange']['from'],
-                $filters['dateRange']['to'],
+                $filters['dateRange']['from'] . ' 00:00:00',
+                $filters['dateRange']['to'] . ' 23:59:59',
             ]);
         }
 
@@ -354,7 +354,7 @@ class LeadService
                 : null,
 
             'leads.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])
-                ? ["between" => [$filters['dateRange']['from'] . " 00:00:00", $filters['dateRange']['to'] . " 23:59:59"]]
+                ? ["between" => [$filters['dateRange']['from'], $filters['dateRange']['to']]]
                 : null,
 
         ], function ($value) {
