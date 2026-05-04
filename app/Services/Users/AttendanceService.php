@@ -70,7 +70,6 @@ class AttendanceService
             'address' => $data['locality'] . ', ' . $data['principalSubdivision'] . ', ' . $data['countryName'],
             'details' => $data,
         ];
-
     }
 
 
@@ -110,7 +109,6 @@ class AttendanceService
             'status' => 'success',
             'message' => 'Clock out successful'
         ];
-
     }
 
     protected function startClockin($user_id)
@@ -173,12 +171,12 @@ class AttendanceService
                         ? ["like" => $filters["email"]]
                         : null,
                     "attendance_sheet.clockIn" =>
-                        !empty($filters["dateRange"]["from"]) &&
+                    !empty($filters["dateRange"]["from"]) &&
                         !empty($filters["dateRange"]["to"])
                         ? [
                             "between" => [
-                                $filters["dateRange"]["from"],
-                                $filters["dateRange"]["to"],
+                                $filters["dateRange"]["from"] . " 00:00:00",
+                                $filters["dateRange"]["to"] . " 23:59:59",
                             ],
                         ]
                         : null,
@@ -249,7 +247,7 @@ class AttendanceService
                         ? ["like" => $filters["email"]]
                         : null,
                     "attendance_sheet.clockIn" =>
-                        !empty($filters["dateRange"]["from"]) &&
+                    !empty($filters["dateRange"]["from"]) &&
                         !empty($filters["dateRange"]["to"])
                         ? [
                             "between" => [
@@ -394,6 +392,5 @@ class AttendanceService
         } else {
             return ['success' => false, 'message' => "clock out not start"];
         }
-
     }
 }
