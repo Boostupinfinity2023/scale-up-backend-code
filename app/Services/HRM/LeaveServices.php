@@ -22,7 +22,29 @@ class LeaveServices
                     'users.user_name as user_name',
                 );
 
-            $total = $query->count();
+            $filters = $request->filter ?? [];
+
+            if (isset($filters['user_id']) && !empty($filters['user_id'])) {
+                $query->where('users.user_name', $filters['user_id']); // if using username
+            }
+
+            if (!empty($filters['leave_type'])) {
+                $query->where('usr_leaves.leave_type', $filters['leave_type']);
+            }
+
+            if (!empty($filters['from_date']) && !empty($filters['to_date'])) {
+                $query->whereBetween('usr_leaves.from_date', [$filters['from_date'], $filters['to_date'] . ' 23:59:59']);
+            }
+
+            if (!empty($filters['leave_duration'])) {
+                $query->where('usr_leaves.leave_duration', $filters['leave_duration']);
+            }
+
+            if (!empty($filters['status'])) {
+                $query->where('usr_leaves.status', $filters['status']);
+            }
+
+            $total = (clone $query)->count();
 
             $orders = $query->skip(($page - 1) * $limit)
                 ->take($limit)

@@ -17,6 +17,7 @@ use App\Http\Controllers\Company\CompanyController;
 use App\Http\Middleware\JwtMiddleware;
 use App\Http\Controllers\Media\MediaController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\DashboardController;
 
 /****
  * 
@@ -42,7 +43,7 @@ Route::prefix('v1')
 
         Route::post('/auth/validation', ['App\Http\Controllers\Authentication\validation'::class, 'Loginvalidation']);
         Route::get('/account/logout', ['App\Http\Controllers\Authentication\validation'::class, 'Logout']);
-
+        Route::get('/dashboard/admin', [DashboardController::class, 'adminDashboard']);
         /**
          *
          * Logout routes start

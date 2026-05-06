@@ -126,7 +126,10 @@ class SettingController
                 'leads_activity',
                 'user_record',
                 'expenses',
-                'user-activity'
+                'user-activity',
+                'leave_report',
+                'companies_reports',
+                'visit_report'
             ];
 
             // Support both GET and POST

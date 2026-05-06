@@ -321,11 +321,11 @@ class UserService
                 "visit_schedules.priority" => $filters["priority"] ?? null,
                 "visit_schedules.followup_date_from" =>
                 !empty($filters["dateRange"]["from"])
-                    ? [">=" => $filters["dateRange"]["from"]]
+                    ? [">=" => $filters["dateRange"]["from"] . ' 00:00:00']
                     : null,
                 "visit_schedules.followup_date_to" =>
                 !empty($filters["dateRange"]["to"])
-                    ? ["<=" => $filters["dateRange"]["to"]]
+                    ? ["<=" => $filters["dateRange"]["to"] . ' 23:59:59']
                     : null,
             ], function ($value) {
                 if ($value === null || $value === "") {
