@@ -29,6 +29,7 @@ class LiveOperationService
                 }
             )
             ->join('users as u', 'u.id', '=', 'ul1.user_id')
+            ->whereDate('ul1.created_at', today())
             ->select(
                 'u.id',
                 'u.user_name',
