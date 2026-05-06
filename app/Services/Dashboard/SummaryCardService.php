@@ -18,7 +18,9 @@ class SummaryCardService
             ->distinct('usr_id')
             ->count('usr_id');
 
-        $totalLeads = DB::table('leads')->count();
+        $totalLeads = DB::table('leads')
+            ->whereMonth('created_at', now()->month)
+            ->count();
 
         $newLeadsToday = DB::table('leads')
             ->whereDate('created_at', today())

@@ -22,6 +22,7 @@ class ChartService
     {
         return DB::table('leads')
             ->select('lead_status', DB::raw('COUNT(*) as total'))
+            ->whereMonth('created_at', now()->month)
             ->groupBy('lead_status')
             ->get();
     }
@@ -29,6 +30,7 @@ class ChartService
     private function leadInterestChart()
     {
         return DB::table('leads')
+            ->whereMonth('created_at', now()->month)
             ->select('client_interest', DB::raw('COUNT(*) as total'))
             ->groupBy('client_interest')
             ->get();
