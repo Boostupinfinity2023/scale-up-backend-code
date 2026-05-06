@@ -18,6 +18,7 @@ class FinanceService
     {
         $expense = DB::table('cmp_expense')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->sum('price');
 
         return [

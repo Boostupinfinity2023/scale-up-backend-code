@@ -23,6 +23,7 @@ class ChartService
         return DB::table('leads')
             ->select('lead_status', DB::raw('COUNT(*) as total'))
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->groupBy('lead_status')
             ->get();
     }
@@ -31,6 +32,7 @@ class ChartService
     {
         return DB::table('leads')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->select('client_interest', DB::raw('COUNT(*) as total'))
             ->groupBy('client_interest')
             ->get();

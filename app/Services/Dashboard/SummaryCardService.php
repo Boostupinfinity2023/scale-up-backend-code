@@ -20,6 +20,7 @@ class SummaryCardService
 
         $totalLeads = DB::table('leads')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->count();
 
         $newLeadsToday = DB::table('leads')
@@ -28,6 +29,7 @@ class SummaryCardService
 
         $newVisitsMonth = DB::table('visit_schedules')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->count();
 
         $newVisitsToday = DB::table('visit_schedules')
@@ -36,6 +38,7 @@ class SummaryCardService
 
         $dealerOrdersMonth = DB::table('dealer_order')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->count();
 
         $newDealerToday = DB::table('dealer_order')
@@ -44,6 +47,7 @@ class SummaryCardService
 
         $leaveApplications = DB::table('usr_leaves')
             ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
             ->count();
 
         $newLeaveToday = DB::table('usr_leaves')
