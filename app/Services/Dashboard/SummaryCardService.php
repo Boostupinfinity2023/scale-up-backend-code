@@ -24,29 +24,29 @@ class SummaryCardService
             ->whereDate('created_at', today())
             ->count();
 
-        $scheduledVisitsToday = DB::table('visit_schedules')
-            ->whereDate('followup_date_from', today())
+        $newVisitsMonth = DB::table('visit_schedules')
+            ->whereMonth('created_at', now()->month)
             ->count();
 
-        $pendingVisits = DB::table('visit_schedules')
-            ->whereDate('followup_date_from', '<', today())
+        $newVisitsToday = DB::table('visit_schedules')
+            ->whereDate('created_at', today())
             ->count();
 
         $dealerOrdersMonth = DB::table('dealer_order')
             ->whereMonth('created_at', now()->month)
             ->count();
 
-        $expenseMonth = DB::table('cmp_expense')
-            ->whereMonth('created_at', now()->month)
-            ->where('status', 'Approved')
-            ->sum('price');
+        $newDealerToday = DB::table('dealer_order')
+            ->whereDate('created_at', today())
+            ->count();
 
         $leaveApplications = DB::table('usr_leaves')
             ->whereMonth('created_at', now()->month)
             ->count();
 
-        $totalLeadDemand = DB::table('leads')->sum('deal_quantity');
-        $totalDealerDemand = DB::table('dealer_order')->sum('deal_quantity');
+        $newLeaveToday = DB::table('usr_leaves')
+            ->whereDate('created_at', today())
+            ->count();
 
         return [
             'total_employees'      => $totalEmployees,
@@ -54,13 +54,12 @@ class SummaryCardService
             'absent_today'         => $totalEmployees - $presentToday,
             'total_leads'          => $totalLeads,
             'new_leads_today'      => $newLeadsToday,
-            'scheduled_visits'     => $scheduledVisitsToday,
-            'pending_visits'       => $pendingVisits,
+            'scheduled_visits'     => $newVisitsMonth,
+            'new_visits_today'     => $newVisitsToday,
             'dealer_orders_month'  => $dealerOrdersMonth,
-            'expense_month'        => $expenseMonth,
+            'new_dealer_today'     => $newDealerToday,
             'leave_applications'   => $leaveApplications,
-            'lead_demand_qty'      => $totalLeadDemand,
-            'order_demand_qty'     => $totalDealerDemand
+            'new_leave_today'      => $newLeaveToday,
         ];
     }
 }
