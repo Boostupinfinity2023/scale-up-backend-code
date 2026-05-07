@@ -1,0 +1,48 @@
+<?php
+
+namespace App\Services\UserList\Drivers;
+
+use App\Services\UserList\UserDriverInterface;
+use Illuminate\Support\Facades\DB;
+
+class contactsDriver implements UserDriverInterface
+{
+    public function __construct(private readonly string $type) {}
+
+    public function findById(int|string $id): ?array
+    {
+        $row = DB::table('companies')
+            ->where('id', $id)
+            ->first(['id', 'owner_name', 'address', 'company_type']);
+
+        if (!$row) return null;
+
+        return [
+            'id'          => $row->id,
+            'name'        => $row->owner_name,
+            'type'        => $row->company_type,
+            'address'     => $row->address,
+            'profile_url' => null,
+            'children'    => [],
+        ];
+    }
+
+    public function fetch(int $page, int $limit, string $search = ''): array
+    {
+        return DB::table('companies')
+            ->when($search, fn($q) => $q->where('owner_name', 'like', "%{$search}%"))
+            ->orderBy('owner_name')
+            ->offset(($page - 1) * $limit)
+            ->limit($limit)
+            ->get(['id', 'owner_name', 'address', 'company_type'])
+            ->map(fn($row) => [
+                'id'          => $row->id,
+                'name'        => $row->owner_name,
+                'type'        => $row->company_type,
+                'address'     => $row->address,
+                'profile_url' => null,
+                'children'    => [],
+            ])
+            ->all();
+    }
+}

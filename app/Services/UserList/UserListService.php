@@ -12,9 +12,12 @@ class UserListService
 
     private array $drivers = [
         'Employee'  => Drivers\EmployeeUserDriver::class,
+        'ASM'       => Drivers\EmployeeUserDriver::class,
+        'BM'        => Drivers\EmployeeUserDriver::class,
         'Agent'     => Drivers\AgentUserDriver::class,
         'Dealer'    => Drivers\DealerUserDriver::class,
         'Architect' => Drivers\DealerUserDriver::class,
+        'contacts' => Drivers\contactsDriver::class,
         'Mason'     => Drivers\DealerUserDriver::class,
         'lead'      => Drivers\LeadDriver::class,
     ];

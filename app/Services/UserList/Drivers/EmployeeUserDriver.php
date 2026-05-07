@@ -7,13 +7,26 @@ use Illuminate\Support\Facades\DB;
 
 class EmployeeUserDriver implements UserDriverInterface
 {
+    protected string $type;
+
+    public function __construct(string $type = 'Employee')
+    {
+        $this->type = $type;
+    }
+
     public function findById(int|string $id): ?array
     {
-        $row = DB::table('users')
-            ->where('id', $id)
-            ->first(['id', 'user_name as name']);
+        $query = DB::table('users')
+            ->where('id', $id);
 
-        if (!$row) return null;
+        // Apply type-based filter
+        $this->applyTypeCondition($query);
+
+        $row = $query->first(['id', 'user_name as name']);
+
+        if (!$row) {
+            return null;
+        }
 
         return [
             'id'          => $row->id,
@@ -25,8 +38,13 @@ class EmployeeUserDriver implements UserDriverInterface
 
     public function fetch(int $page, int $limit, string $search = ''): array
     {
-        return DB::table('users')
-            ->where('status', 'active')
+        $query = DB::table('users')
+            ->where('status', 'active');
+
+        // Apply type-based filter
+        $this->applyTypeCondition($query);
+
+        return $query
             ->when($search, fn($q) => $q->where('user_name', 'like', "%{$search}%"))
             ->orderBy('user_name')
             ->offset(($page - 1) * $limit)
@@ -39,5 +57,20 @@ class EmployeeUserDriver implements UserDriverInterface
                 'children'    => [],
             ])
             ->all();
+    }
+
+    private function applyTypeCondition($query): void
+    {
+        switch ($this->type) {
+            case 'ASM':
+                $query->where('role_id', 2);
+                break;
+            case 'BM':
+                $query->where('role_id', 3);
+                break;
+            case 'Employee':
+            default:
+                break;
+        }
     }
 }
