@@ -203,6 +203,11 @@ class LeadService
             $query->where('leads.id', $filters['leadId']);
         }
 
+        if (auth()->user()->role_id != 4) {
+            $query->where('u.parent_user_id', auth()->id());
+            // $query->where('leads.company_id', auth()->user()->company_id);
+        }
+
         if (!empty($filters['customerName'])) {
             $query->where('leads.customer_name', 'like', '%' . $filters['customerName'] . '%');
         }

@@ -1,18 +1,21 @@
 <?php
 
 namespace App\Models\Users;
+
 use Illuminate\Database\Eloquent\Model;
+
 class User extends Model
 {
     protected $table = 'users';
     protected $fillable = [
-       'user_name',
+        'user_name',
         'contact_number',
         'email',
         'device_name',
         'device_id',
         'password',
         'role_id',
+        'parent_user_id',
         'last_modification_ip',
         'country',
         'state',
@@ -30,7 +33,7 @@ class User extends Model
 
     public function assignedCompanies()
     {
-      return $this->hasMany(\App\Models\Users\UserAssignedCompany::class, 'usr_id', 'id');
+        return $this->hasMany(\App\Models\Users\UserAssignedCompany::class, 'usr_id', 'id');
     }
 
 

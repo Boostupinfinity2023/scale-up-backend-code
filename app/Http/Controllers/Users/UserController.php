@@ -188,7 +188,9 @@ class UserController extends Controller
             return $this->successResponse(
                 $user_info['data'] ?? [],
                 $user_info['message'] ?? "user data fetch.",
-                200
+                200,
+                $user_info['meta'] ?? [],
+
             );
         } catch (\Exception $e) {
             throw $e;

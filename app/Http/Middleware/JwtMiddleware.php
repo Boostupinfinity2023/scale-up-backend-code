@@ -8,6 +8,7 @@ use App\Services\JWT\JwtService;
 use Exception;
 use Illuminate\Support\Facades\Auth;
 use App\Models\User;
+
 class JwtMiddleware
 {
     public function handle(Request $request, Closure $next)

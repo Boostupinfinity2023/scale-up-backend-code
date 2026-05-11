@@ -76,6 +76,7 @@ class CompanyService
             ];
         }
     }
+    
     public function updateCompany($company_id, array $data = [])
     {
         DB::beginTransaction();

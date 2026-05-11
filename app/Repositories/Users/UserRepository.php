@@ -1,28 +1,42 @@
 <?php
 
 namespace App\Repositories\Users;
+
 use Illuminate\Support\Facades\DB;
 use App\Models\Users\User;
 use App\Models\Users\UserAdditionalInformation;
 use App\Models\Users\UserAssignedCompany;
 use App\Services\Media\MediaService;
 use App\Models\Users\UserDocumentBucket;
+
 class UserRepository
 {
     public function getAll()
     {
-         try {
+        try {
             $company = (new \App\Services\Global_Service\table())->getTableData([
                 'table' => 'users',
-                'select' => ["users.id","users.user_name","users.contact_number","users.email","users.device_name","users.device_id","users.role_id","users.country","users.state","users.pin","users.address",
-                            "usr_roles.role_name"],
+                'select' => [
+                    "users.id",
+                    "users.user_name",
+                    "users.contact_number",
+                    "users.email",
+                    "users.device_name",
+                    "users.device_id",
+                    "users.role_id",
+                    "users.country",
+                    "users.state",
+                    "users.pin",
+                    "users.address",
+                    "usr_roles.role_name"
+                ],
                 'joins' => [
-                        [
-                            'type' => 'left',
-                            'table' => 'usr_roles',
-                            'on' => ['users.role_id', '=', 'usr_roles.id']
-                        ]
-                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'usr_roles',
+                        'on' => ['users.role_id', '=', 'usr_roles.id']
+                    ]
+                ],
             ]);;
             return [
                 'status' => 'success',
@@ -34,7 +48,7 @@ class UserRepository
             throw $e;
         }
     }
-    
+
     public function create($data)
     {
         DB::beginTransaction();
@@ -42,28 +56,58 @@ class UserRepository
             if (isset($data['password'])) {
                 $data['password'] = bcrypt($data['password']);
             }
+
+            // Convert empty/blank values to null
+            if (isset($data['additional_info'])) {
+                $data['additional_info'] = array_map(function ($value) {
+                    return blank($value) ? null : $value;
+                }, $data['additional_info']);
+            }
+
+            if (isset($data['user_documents'])) {
+                $data['user_documents'] = array_map(function ($value) {
+                    return blank($value) ? null : $value;
+                }, $data['user_documents']);
+            }
+
             $data['last_modification_ip'] = request()->ip();
+
             $user = new User();
             $users = $user::create($data);
+
+            // store additional information
             if (isset($data['additional_info'])) {
-              $users->additionalInformation()->create($data['additional_info']);
+                $users->additionalInformation()->create($data['additional_info']);
             }
+
+            // store company ids
             if (isset($data['company_ids']) && is_array($data['company_ids'])) {
                 foreach ($data['company_ids'] as $companyId) {
-                    $users->assignedCompanies()->create([  
+                    $users->assignedCompanies()->create([
                         'cmp_id' => $companyId,
                         'usr_id' => $users->id,
                     ]);
                 }
             }
-            
+
             $uploaded_tmp_files = [];
-            if(isset($data['user_documents'])) {
-            
+            if (isset($data['user_documents'])) {
+
                 foreach ($data['user_documents'] as $docType => $fileName) {
+
+                    if (blank($fileName)) {
+
+                        UserDocumentBucket::updateOrCreate(
+                            ['usr_id' => $users->id],
+                            [$docType => null]
+                        );
+
+                        continue;
+                    }
+
                     $media = (new MediaService)->tmp_to_moveBucket($fileName);
-            
-                    if($media['status']) {
+
+                    if ($media['status']) {
                         $uploaded_tmp_files[] = $media['tmp_path'];
                     }
                     $saved = (new MediaService)->store($media['file_name'], [
@@ -79,11 +123,17 @@ class UserRepository
                     );
                 }
             }
-            foreach($uploaded_tmp_files as $file) {
-                if(file_exists($file)) unlink($file);
+
+            // Delete temp files
+            foreach ($uploaded_tmp_files as $file) {
+
+                if (file_exists($file)) {
+                    unlink($file);
+                }
             }
+
             DB::commit();
-            return ['status' => true , 'message' => 'user account create sucessfully'];
+            return ['status' => true, 'message' => 'user account create sucessfully'];
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
@@ -116,6 +166,7 @@ class UserRepository
                 'contact_number',
                 'email',
                 'role_id',
+                'parent_user_id',
                 'country',
                 'state',
                 'city',
@@ -126,7 +177,7 @@ class UserRepository
             ];
 
             $userData = array_intersect_key($data, array_flip($userFields));
-            
+
             if (!empty($userData)) {
                 $userData['last_modification_ip'] = request()->ip();
                 $user->update($userData);
@@ -144,7 +195,7 @@ class UserRepository
         });
     }
 
-    
+
     protected function updateAdditionalInformation(int $userId, array $data): void
     {
         $additionalFields = [
@@ -163,18 +214,18 @@ class UserRepository
             );
         }
     }
-    
+
     protected function syncCompanies(int $userId, array $companyIds): void
     {
         // Get existing assigned companies with their IDs
         $existingCompanies = UserAssignedCompany::where('usr_id', $userId)
             ->get();
-        
+
         $existingCompanyIds = $existingCompanies->pluck('cmp_id')->toArray();
 
         // Find companies to add (new ones not in existing)
         $companiesToAdd = array_diff($companyIds, $existingCompanyIds);
-        
+
         // Find companies to remove (existing but not in new list)
         $companiesToRemove = array_diff($existingCompanyIds, $companyIds);
 
@@ -182,7 +233,7 @@ class UserRepository
             // Convert to arrays with numeric indexes
             $companiesToAdd = array_values($companiesToAdd);
             $companiesToRemove = array_values($companiesToRemove);
-            
+
             // Get records to update (those that will be replaced)
             $recordsToUpdate = UserAssignedCompany::where('usr_id', $userId)
                 ->whereIn('cmp_id', $companiesToRemove)
@@ -190,7 +241,7 @@ class UserRepository
 
             // Replace existing companies with new ones
             $replaceCount = min(count($companiesToAdd), count($companiesToRemove));
-            
+
             for ($i = 0; $i < $replaceCount; $i++) {
                 $recordsToUpdate[$i]->update([
                     'cmp_id' => $companiesToAdd[$i],
@@ -239,9 +290,6 @@ class UserRepository
                 ->delete();
         }
     }
-    
-    
-
 
     public function delete($id)
     {

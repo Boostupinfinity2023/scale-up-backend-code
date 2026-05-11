@@ -1,7 +1,9 @@
 <?php
 
 namespace App\Models\company;
+
 use Illuminate\Database\Eloquent\Model;
+
 class companyModule extends Model
 {
     protected $table = 'companies';

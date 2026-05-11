@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Requests\Users;
 
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,32 +28,35 @@ class CreateUserRequest extends FormRequest
             'user_name' => 'required|string|max:255',
             'contact_number' => 'required|numeric',
             'email' => 'required|email',
-            'device_name' => 'required|string',
-            'device_id' => 'required|string',
             'password' => 'required|min:6',
             'role_id' => 'required|numeric|exists:usr_roles,id',
+            // 'parent_user_id' => 'required_if:role_id,1,2|nullable|numeric',
+            'parent_user_id' => 'sometimes|nullable|numeric',
             'country' => 'required|string',
             'state' => 'required|string',
             'city' => 'required|string',
-            'pin' => 'required|numeric|digits_between:4,10', 
+            'pin' => 'required|numeric|digits_between:4,10',
             'address' => 'required|string|max:500',
+            'device_name' => 'sometimes|nullable|string',
+            'device_id' => 'sometimes|nullable|string',
+
             'additional_info' => 'sometimes|array',
 
             'additional_info.adhar_card_number' => 'sometimes|nullable|numeric|digits:12',
             'additional_info.pan_card_number' => 'sometimes|nullable|string|size:10|regex:/^[A-Z]{5}[0-9]{4}[A-Z]$/',
             'additional_info.account_number' => 'sometimes|nullable|numeric|digits_between:8,20',
             'additional_info.driving_license_number' => 'sometimes|nullable|string|max:20',
-            
+
             'company_ids' => 'sometimes|array',
             'company_ids.*' => 'exists:companies,id',
-            
+
             "user_documents.adharcard" => 'sometimes|nullable|string',
             "user_documents.pancard" => 'sometimes|nullable|string',
             "user_documents.bank_passbook" => 'sometimes|nullable|string',
             "user_documents.driving_license" => 'sometimes|nullable|string'
         ];
     }
-    
+
     /**
      * Handle a failed validation attempt.
      *

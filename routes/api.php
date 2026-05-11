@@ -14,6 +14,7 @@
 use App\Http\Controllers\Lead\LeadController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Company\CompanyController;
+use App\Http\Controllers\Company\AssignedCompanyController;
 use App\Http\Middleware\JwtMiddleware;
 use App\Http\Controllers\Media\MediaController;
 use App\Http\Controllers\LocationController;
@@ -63,6 +64,9 @@ Route::prefix('v1')
         Route::match(['post', 'get'], '/company/view/{company_id}', [CompanyController::class, 'index']);
         Route::get('/company/visits/{company_id}', [CompanyController::class, 'company_visits']);
         Route::get('/company/leads/{company_id}', [CompanyController::class, 'get_assigned_leads']);
+        Route::get('/assigned-companies/{user_id?}', [AssignedCompanyController::class, 'assignedCompanyList']);
+        Route::post('/assigned-companies/assign', [AssignedCompanyController::class, 'assignCompanies']);
+        Route::delete('/assigned-companies/remove', [AssignedCompanyController::class, 'removeAssignedCompanies']);
         /**
          * Company Routes ends here 
          ***/

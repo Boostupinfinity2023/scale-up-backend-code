@@ -39,6 +39,9 @@ class UserService
             if (!empty($filters['id'])) {
                 $cleanFilters['users.id'] = $filters['id'];
             }
+            if (auth()->user()->role_id != 1) {
+                $cleanFilters['users.parent_user_id'] = auth()->id();
+            }
             if (!empty($filters['user_name'])) {
                 $cleanFilters['users.user_name'] = ['like' => $filters['user_name']];
             }
@@ -78,13 +81,14 @@ class UserService
                 'address' => 'users.address',
                 'status' => 'users.status',
                 'created_at' => 'users.created_at',
+                'parent_user_id' => 'users.parent_user_id',
 
                 'role_name' => DB::raw('MAX(usr_roles.role_name) as role_name'),
                 'adhar_card_number' => DB::raw('MAX(usr_additional_information.adhar_card_number) as adhar_card_number'),
                 'pan_card_number' => DB::raw('MAX(usr_additional_information.pan_card_number) as pan_card_number'),
                 'account_number' => DB::raw('MAX(usr_additional_information.account_number) as account_number'),
                 'driving_license_number' => DB::raw('MAX(usr_additional_information.driving_license_number) as driving_license_number'),
-                'company_ids' => DB::raw('GROUP_CONCAT(DISTINCT usr_assigned_company.cmp_id) as company_ids'),
+                'total_companies' => DB::raw('COUNT(DISTINCT usr_assigned_company.cmp_id) as total_companies'),
             ];
 
 
@@ -140,6 +144,7 @@ class UserService
                     'users.device_name',
                     'users.device_id',
                     'users.role_id',
+                    'users.parent_user_id',
                     'users.country',
                     'users.state',
                     'users.city',
@@ -925,6 +930,7 @@ class UserService
             throw $e;
         }
     }
+
     public function information($user_id = null)
     {
         try {
@@ -991,28 +997,9 @@ class UserService
                     return $query;
                 }
             ]);
-            $list = (new \App\Services\Global_Service\table())->getTableData([
-                'table' => 'usr_assigned_company',
-                'select' => [
-                    "usr_assigned_company.cmp_id",
-                    "companies.owner_name",
-                    "companies.company_type",
-                    "companies.email"
-                ],
-                'joins' => [
-                    [
-                        'type' => 'left',
-                        'table' => 'companies',
-                        'on' => ['usr_assigned_company.cmp_id', '=', 'companies.id']
-                    ]
-                ],
-                'custom_query' => function ($query) use ($user_id) {
-                    if ($user_id) {
-                        $query->where('usr_assigned_company.usr_id', $user_id);
-                    }
-                    return $query;
-                }
-            ]);
+            $companyService = new \App\Services\Company\AssignedCompanyService();
+
+            $list = $companyService->getAssignedCompanies($user_id);
             return [
                 'status' => 'success',
                 'message' => 'Record fetch successfully.',
