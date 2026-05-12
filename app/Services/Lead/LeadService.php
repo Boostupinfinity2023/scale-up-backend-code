@@ -9,6 +9,7 @@ use Exception;
 use App\Services\Users\Visit_Schedule;
 use App\Services\Lead\LeadImageServices;
 use App\Services\Lead\LeadLogService;
+use App\Traits\UserHierarchy;
 
 class LeadService
 {
@@ -198,15 +199,16 @@ class LeadService
                 DB::raw("COALESCE(c.phone, 'N/A') as assigned_dealer_phone"),
             ]);
 
+        $query = UserHierarchy::applyUserScope(
+            $query,
+            'u'
+        );
+
         // ── Filters ─────────────────────────────────────────────
         if (!empty($filters['leadId'])) {
             $query->where('leads.id', $filters['leadId']);
         }
 
-        if (auth()->user()->role_id != 4) {
-            $query->where('u.parent_user_id', auth()->id());
-            // $query->where('leads.company_id', auth()->user()->company_id);
-        }
 
         if (!empty($filters['customerName'])) {
             $query->where('leads.customer_name', 'like', '%' . $filters['customerName'] . '%');
@@ -1384,6 +1386,7 @@ class LeadService
         DB::beginTransaction();
 
         try {
+            $data['create_by'] = auth()->id();
             $lead = LeadModules::create($data);
             $leadLogService = new LeadLogService();
 
@@ -1467,9 +1470,14 @@ class LeadService
     public function createByAgent($data)
     {
         try {
+            DB::beginTransaction();
             $data['agent_id'] = auth()->id();
+            $data['create_by'] = auth()->id();
+
             $lead = LeadModules::create($data);
+
             $leadLogService = new LeadLogService();
+
             $leadLogService->createLog(
                 $lead->id,
                 'lead_created',
@@ -1477,12 +1485,58 @@ class LeadService
                 auth()->id()
             );
 
+            /**
+             * Create Visit Automatically
+             */
+            $visitData = [
+                'user_id' => $data['agent_id'],
+                'reference_type' => 'lead',
+                'reference_id' => $lead->id,
+                'visit_type' => 'visit',
+                'visit_mode' => 'visit',
+                'purpose' => 'Lead Visit',
+                'location' => $data['address'],
+                'followup_date_from' => $data['date_of_visit'],
+                'followup_date_to' => $data['date_of_visit'],
+                'time' => null,
+                'status' => 1,
+                'priority' => 'medium',
+                'assign_dealer' => $data['assign_dealer'] ?? null,
+
+                'requirement' => [
+                    [
+                        'requirement' => 'TATA Tiscon 550SD',
+                        'quantity' => $data['immediate_quantity'],
+                        'quantity_type' => $data['immediate_unit'],
+                        'source_type' => 'lead',
+                        'source_id' => $lead->id,
+                    ]
+                ]
+            ];
+
+            $visitService = new Visit_Schedule();
+            $visitService->createVisit($visitData, false);
+
+            if (!empty($data['remarks'])) {
+                $visitService->createComment(
+                    [
+                        'source_type' => 'lead',
+                        'source_id' => $lead->id,
+                        'parent_id' => null,
+                        'comment' => $data['remarks'],
+                        'user_id' => auth()->id(),
+                    ],
+                    $lead->id
+                );
+            }
+            DB::commit();
             return [
                 "success" => true,
                 "message" => "Lead has been created successfully.",
                 "data" => $lead,
             ];
         } catch (Exception $e) {
+            DB::rollBack();
             throw $e;
         }
     }

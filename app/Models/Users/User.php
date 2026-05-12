@@ -22,7 +22,8 @@ class User extends Model
         'city',
         'pin',
         'address',
-        'status'
+        'status',
+        'create_by'
     ];
 
     // Relationships

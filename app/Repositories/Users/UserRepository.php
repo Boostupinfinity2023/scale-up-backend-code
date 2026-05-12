@@ -71,6 +71,7 @@ class UserRepository
             }
 
             $data['last_modification_ip'] = request()->ip();
+            $data['create_by'] = auth()->id();
 
             $user = new User();
             $users = $user::create($data);

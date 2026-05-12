@@ -3,6 +3,7 @@
 namespace App\Services\ReportGenerate\Exports;
 
 use Illuminate\Support\Facades\DB;
+use App\Traits\UserHierarchy;
 
 class LeadExportReport
 {
@@ -13,14 +14,13 @@ class LeadExportReport
         $this->progressCallback = $progressCallback;
     }
 
-    public function getCount(array $filters): int
+    public function applyFilters($query, array $filters)
     {
-        return DB::table('leads')
-            ->when(
-                !empty($filters['leadId']),
-                fn($q) =>
-                $q->where('id', trim($filters['leadId']))
-            )
+        return $query->when(
+            !empty($filters['leadId']),
+            fn($q) =>
+            $q->where('id', trim($filters['leadId']))
+        )
             ->when(
                 !empty($filters['customerName']),
                 fn($q) =>
@@ -42,8 +42,49 @@ class LeadExportReport
                     $filters['dateRange']['from'] . ' 00:00:00',
                     $filters['dateRange']['to'] . ' 23:59:59',
                 ])
-            )
-            ->count();
+            );
+    }
+
+    private function baseQuery(array $filters)
+    {
+        $query = DB::table('leads')
+
+            ->leftJoin('users as assigned_user', 'assigned_user.id', '=', 'leads.agent_id')
+
+            ->leftJoin('users as created_user', 'created_user.id', '=', 'leads.create_by')
+
+            ->leftJoin(DB::raw('(
+                SELECT la1.*
+                FROM lead_logs la1
+                INNER JOIN (
+                    SELECT lead_id, MAX(id) as max_id
+                    FROM lead_logs
+                    WHERE type IN ("lead_created","visit_created","comment_added","requirement_added","lead_status_updated")
+                    GROUP BY lead_id
+                ) la2 ON la1.id = la2.max_id
+            ) as latest_activity_log'), 'latest_activity_log.lead_id', '=', 'leads.id')
+
+            ->leftJoin('users as updated_user', 'updated_user.id', '=', 'latest_activity_log.user_id')
+
+            ->leftJoin('lead_comments as lc', 'lc.id', '=', 'latest_activity_log.reference_id')
+
+            ->leftJoin('companies as assigned_company', 'assigned_company.id', '=', 'leads.assign_dealer')
+
+            ->leftJoin('companies as source_company', 'source_company.id', '=', 'leads.lead_source_id');
+
+
+        $query = UserHierarchy::applyUserScope(
+            $query,
+            'assigned_user'
+        );
+
+        return $this->applyFilters($query, $filters);
+    }
+
+
+    public function getCount(array $filters): int
+    {
+        return $this->baseQuery($filters)->count();
     }
 
     public function export($handle, array $filters): void
@@ -85,75 +126,7 @@ class LeadExportReport
 
         $sr = 1;
 
-        DB::table('leads')
-
-            ->leftJoin('users as assigned_user', 'assigned_user.id', '=', 'leads.agent_id')
-
-            // Lead Creator Log
-            ->leftJoin(DB::raw('(
-                SELECT lc1.*
-                FROM lead_logs lc1
-                INNER JOIN (
-                    SELECT lead_id, MAX(id) as max_id
-                    FROM lead_logs
-                    WHERE type = "lead_created"
-                    GROUP BY lead_id
-                ) lc2 ON lc1.id = lc2.max_id
-            ) as created_log'), 'created_log.lead_id', '=', 'leads.id')
-
-            ->leftJoin('users as created_user', 'created_user.id', '=', 'created_log.user_id')
-
-            // Latest Activity Log (UPDATED)
-            ->leftJoin(DB::raw('(
-                SELECT la1.*
-                FROM lead_logs la1
-                INNER JOIN (
-                    SELECT lead_id, MAX(id) as max_id
-                    FROM lead_logs
-                    WHERE type IN ("lead_created","visit_created","comment_added","requirement_added","lead_status_updated")
-                    GROUP BY lead_id
-                ) la2 ON la1.id = la2.max_id
-            ) as latest_activity_log'), 'latest_activity_log.lead_id', '=', 'leads.id')
-
-            ->leftJoin('users as updated_user', 'updated_user.id', '=', 'latest_activity_log.user_id')
-
-            // Join lead_comments for comment_added
-            ->leftJoin('lead_comments as lc', 'lc.id', '=', 'latest_activity_log.reference_id')
-
-            // Assigned Company
-            ->leftJoin('companies as assigned_company', 'assigned_company.id', '=', 'leads.assign_dealer')
-
-            // Source Company
-            ->leftJoin('companies as source_company', 'source_company.id', '=', 'leads.lead_source_id')
-
-            ->when(
-                !empty($filters['leadId']),
-                fn($q) =>
-                $q->where('leads.id', trim($filters['leadId']))
-            )
-            ->when(
-                !empty($filters['customerName']),
-                fn($q) =>
-                $q->where('leads.customer_name', 'like', '%' . trim($filters['customerName']) . '%')
-            )
-            ->when(
-                !empty($filters['phoneNumber']),
-                fn($q) =>
-                $q->where('leads.phone_number', 'like', '%' . trim($filters['phoneNumber']) . '%')
-            )
-            ->when(
-                !empty($filters['email']),
-                fn($q) =>
-                $q->where('leads.email', 'like', '%' . trim($filters['email']) . '%')
-            )
-            ->when(
-                !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']),
-                fn($q) => $q->whereBetween('leads.created_at', [
-                    $filters['dateRange']['from'] . ' 00:00:00',
-                    $filters['dateRange']['to'] . ' 23:59:59',
-                ])
-            )
-
+        $this->baseQuery($filters)
             ->select(
                 'leads.*',
 
@@ -167,10 +140,10 @@ class LeadExportReport
 
                 'updated_user.user_name as updated_by_name',
 
-                // Latest Activity fields
                 'latest_activity_log.type as latest_activity_type',
                 'latest_activity_log.description as latest_activity_description',
                 'latest_activity_log.created_at as latest_activity_date',
+
                 'lc.comment as latest_comment_text',
 
                 'assigned_company.owner_name as assigned_company_name',

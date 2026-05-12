@@ -4,6 +4,7 @@ namespace App\Repositories\KPI;
 
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Traits\UserHierarchy;
 
 class kpi
 {
@@ -11,9 +12,9 @@ class kpi
     {
         $today     = Carbon::today();
         $last7Days = Carbon::now()->subDays(7);
-        $lateTime  = '10:15:00'; 
+        $lateTime  = '10:15:00';
         $totalEmployees = DB::table('users')
-           ->where('status', 'active')
+            ->where('status', 'active')
             ->distinct('id')
             ->count('id');
 
@@ -50,41 +51,59 @@ class kpi
             'absent_today'           => $absentToday,
         ];
     }
-    
+
     public function users()
     {
         $startOfMonth = Carbon::now()->startOfMonth();
         $endOfMonth   = Carbon::now()->endOfMonth();
 
-        $totalUsers = DB::table('users')
-            ->distinct('id')
-            ->count('id');
+        $baseQuery = DB::table('users');
 
-        $activeUsers = DB::table('users')
-            ->whereNull('deleted_at')
-             ->where('status', 'active')
-            ->distinct('id')
-            ->count('id');
+        $baseQuery = UserHierarchy::applyUserScope(
+            $baseQuery,
+            'users'
+        );
 
-        $inactiveUsers = DB::table('users')
-            ->where('status', "!=" , 'active')
-            ->distinct('id')
-            ->count('id');
+        // TOTAL USERS
 
-        $newThisMonth = DB::table('users')
-            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-            ->distinct('id')
-            ->count('id');
+        $totalUsers = (clone $baseQuery)
+            ->distinct('users.id')
+            ->count('users.id');
+
+        // ACTIVE USERS
+
+        $activeUsers = (clone $baseQuery)
+            ->whereNull('users.deleted_at')
+            ->where('users.status', 'active')
+            ->distinct('users.id')
+            ->count('users.id');
+
+        // INACTIVE USERS
+
+        $inactiveUsers = (clone $baseQuery)
+            ->where('users.status', '!=', 'active')
+            ->distinct('users.id')
+            ->count('users.id');
+
+        // NEW THIS MONTH
+
+        $newThisMonth = (clone $baseQuery)
+            ->whereBetween('users.created_at', [
+                $startOfMonth,
+                $endOfMonth
+            ])
+            ->distinct('users.id')
+            ->count('users.id');
 
         return [
-            'totalUsers'     => $totalUsers,
-            'activeUsers'    => $activeUsers,
-            'inactiveUsers'  => $inactiveUsers,
-            'newThisMonth'   => $newThisMonth,
+            'totalUsers' => $totalUsers,
+            'activeUsers' => $activeUsers,
+            'inactiveUsers' => $inactiveUsers,
+            'newThisMonth' => $newThisMonth,
         ];
     }
-    
-   
+
+
     public function leads()
     {
         $startOfMonth = Carbon::now()->startOfMonth();
@@ -140,11 +159,11 @@ class kpi
             'pendingAmount'   => round($pendingAmount, 2),
             'budgetUsed'      => $budgetUsed,
         ];
-    } 
-    
+    }
+
     public function visits()
     {
-       
+
         $totalVisits = DB::table('visit_schedules')
             ->distinct('id')
             ->count('id');
@@ -158,7 +177,7 @@ class kpi
             ->where('status', 4)
             ->distinct('id')
             ->count('id');
-            
+
         $cancelledVisits = DB::table('visit_schedules')
             ->where('status', 7)
             ->distinct('id')
@@ -171,5 +190,4 @@ class kpi
             'cancelled'       => $cancelledVisits,
         ];
     }
-
 }

@@ -8,7 +8,7 @@ use Carbon\Carbon;
 use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
 use App\Repositories\KPI\kpi;
-
+use App\Traits\UserHierarchy;
 use App\Services\Users\Visit_Schedule;
 
 class UserService
@@ -38,9 +38,6 @@ class UserService
             $cleanFilters = [];
             if (!empty($filters['id'])) {
                 $cleanFilters['users.id'] = $filters['id'];
-            }
-            if (auth()->user()->role_id != 1) {
-                $cleanFilters['users.parent_user_id'] = auth()->id();
             }
             if (!empty($filters['user_name'])) {
                 $cleanFilters['users.user_name'] = ['like' => $filters['user_name']];
@@ -152,7 +149,13 @@ class UserService
                     'users.address',
                     'users.status',
                     'users.created_at'
-                ]
+                ],
+                'custom_query' => function ($query) {
+                    return UserHierarchy::applyUserScope(
+                        $query,
+                        'users'
+                    );
+                }
             ]);
 
             return [
@@ -303,7 +306,6 @@ class UserService
     function visit_list()
     {
         try {
-            $userId = (int) request()->get("user_id") ?? null;
             $filters = request()->post("filter");
             $view = request()->get('view') ?? null;
 
@@ -444,6 +446,12 @@ class UserService
                     'companies.owner_name',
                     'leads.customer_name'
                 ],
+                'custom_query' => function ($query) {
+                    return UserHierarchy::applyUserScope(
+                        $query,
+                        'users'
+                    );
+                },
             ]);
 
             return [

@@ -32,6 +32,7 @@ class LeadModules extends Model
         'remarks',
         'expected_purchase_date',
         'consumer_finance',
+        'create_by',
     ];
 
     protected $casts = [
