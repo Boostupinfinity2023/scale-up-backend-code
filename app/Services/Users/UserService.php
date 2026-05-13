@@ -42,6 +42,9 @@ class UserService
             if (!empty($filters['user_name'])) {
                 $cleanFilters['users.user_name'] = ['like' => $filters['user_name']];
             }
+            if (!empty($filters['state'])) {
+                $cleanFilters['users.state'] = ['like' => $filters['state']];
+            }
             if (!empty($filters['role_name'])) {
                 $cleanFilters['usr_roles.role_name'] = ['like' => $filters['role_name']];
             }

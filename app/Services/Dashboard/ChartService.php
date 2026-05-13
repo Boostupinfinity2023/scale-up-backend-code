@@ -29,13 +29,13 @@ class ChartService
             ->groupBy('lead_status')
             ->get();
 
-        $formatArray = [];
+        // $formatArray = [];
 
-        foreach ($data as $value) {
-            $formatArray[$value->lead_status] = $value->total;
-        }
+        // foreach ($data as $value) {
+        //     $formatArray[$value->lead_status] = $value->total;
+        // }
 
-        return $formatArray;
+        return $data;
     }
 
     private function leadInterestChart($scopedUserIds)

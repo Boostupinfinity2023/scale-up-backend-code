@@ -209,7 +209,6 @@ class LeadService
             $query->where('leads.id', $filters['leadId']);
         }
 
-
         if (!empty($filters['customerName'])) {
             $query->where('leads.customer_name', 'like', '%' . $filters['customerName'] . '%');
         }
@@ -220,6 +219,14 @@ class LeadService
 
         if (!empty($filters['email'])) {
             $query->where('leads.email', 'like', '%' . $filters['email'] . '%');
+        }
+
+        if (!empty($filters['status'])) {
+            $query->where('leads.lead_status', $filters['status']);
+        }
+
+        if (!empty($filters['client_interest'])) {
+            $query->where('leads.client_interest', $filters['client_interest']);
         }
 
         if (!empty($filters['agent_id'])) {

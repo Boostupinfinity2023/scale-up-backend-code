@@ -37,6 +37,18 @@ class LeadExportReport
                 $q->where('email', 'like', '%' . trim($filters['email']) . '%')
             )
             ->when(
+                !empty($filters['status']),
+                fn($q) =>
+                $q->where('leads.lead_status', $filters['status'])
+            )
+
+            ->when(
+                !empty($filters['client_interest']),
+                fn($q) =>
+                $q->where('leads.client_interest', $filters['client_interest'])
+            )
+
+            ->when(
                 !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']),
                 fn($q) => $q->whereBetween('created_at', [
                     $filters['dateRange']['from'] . ' 00:00:00',
@@ -149,7 +161,8 @@ class LeadExportReport
                 'assigned_company.owner_name as assigned_company_name',
                 'assigned_company.phone as assigned_company_phone',
 
-                'source_company.id as source_company_code',
+                'source_company.cmp_id as source_company_code',
+                'source_company.id as source_company_code_id',
                 'source_company.owner_name as source_company_name',
                 'source_company.city as source_company_district'
             )
@@ -185,12 +198,12 @@ class LeadExportReport
                         $row->updated_by_name,
                         $row->created_at,
                         $row->latest_activity_date,
-                        $row->source_company_code,
+                        $row->source_company_code ?? $row->source_company_code_id,
                         $row->source_company_name,
                         $row->lead_status,
                         $row->assigned_company_name,
                         $row->assigned_company_phone,
-                        $row->source_company_code,
+                        $row->source_company_code ?? $row->source_company_code_id,
                         $row->source_company_name,
                         $row->source_company_district,
                     ]);

@@ -31,6 +31,12 @@ class UserExportReport
             )
 
             ->when(
+                !empty($filters['state']),
+                fn($q) =>
+                $q->where('users.state', 'like', '%' . trim($filters['state']) . '%')
+            )
+
+            ->when(
                 !empty($filters['role_name']),
                 fn($q) =>
                 $q->where('usr_roles.role_name', 'like', '%' . trim($filters['role_name']) . '%')

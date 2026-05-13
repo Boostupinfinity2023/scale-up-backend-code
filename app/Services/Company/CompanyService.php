@@ -65,7 +65,6 @@ class CompanyService
                 'message' => 'Company created and assigned successfully.',
                 'data' => $insertCompany
             ];
-
         } catch (Exception $e) {
             DB::rollBack();
 
@@ -76,7 +75,7 @@ class CompanyService
             ];
         }
     }
-    
+
     public function updateCompany($company_id, array $data = [])
     {
         DB::beginTransaction();
@@ -105,12 +104,12 @@ class CompanyService
         try {
             $filters = request()->post('filter');
             $cleanFilters = array_filter([
-                'companies.id' => !empty($filters['id']) ? $filters['id'] : null,
+                'companies.cmp_id' => !empty($filters['id']) ? $filters['id'] : null,
                 'companies.company_type' => !empty($filters['company_type']) ? $filters['company_type'] : null,
-                'companies.company_name' => !empty($filters['companyName']) ? ['like' => $filters['companyName']] : null,
                 'companies.owner_name' => !empty($filters['customerName']) ? ['like' => $filters['customerName']] : null,
                 'companies.phone' => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
                 'companies.email' => !empty($filters['email']) ? ['like' => $filters['email']] : null,
+                'companies.state' => !empty($filters['state']) ? ['like' => $filters['state']] : null,
             ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;
@@ -124,8 +123,7 @@ class CompanyService
                 'table' => 'companies',
                 'select' => ["companies.*"],
                 'filters' => $cleanFilters
-            ]);
-            ;
+            ]);;
             return [
                 'status' => 'success',
                 'message' => 'Company record fetch successfully.',
