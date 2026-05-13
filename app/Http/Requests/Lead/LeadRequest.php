@@ -29,7 +29,7 @@ class LeadRequest extends FormRequest
         return [
             'customer_name' => $isUpdate ? 'sometimes|string|min:2|max:50' : 'required|string|min:2|max:50',
             'phone_number' => $isUpdate ? 'sometimes|string|min:8|max:15' : 'required|string|min:8|max:15',
-            'email' => $isUpdate ? 'sometimes|email|max:255' : 'required|email|max:255',
+            'email' => $isUpdate ? 'nullable|email|max:255' : 'nullable|email|max:255',
             'address' => 'required|string|min:2|max:500',
 
             'pin_code' => 'required|string|max:10',
@@ -42,7 +42,8 @@ class LeadRequest extends FormRequest
             'stage_of_construction' => 'sometimes|string',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:hot,warm,cold',
-
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
             // Deal Volume
             'deal_quantity' => 'nullable|numeric',
             'deal_unit' => 'nullable|string',
@@ -54,7 +55,7 @@ class LeadRequest extends FormRequest
             'agent_id' => 'required|exists:users,id',
             'assign_dealer' => 'required|exists:companies,id',
 
-            'lead_source_type' => 'required|in:Dealer,Architect,Mason,Own',
+            'lead_source_type' => 'required|in:Dealer,Architect,Mason,Own,Self',
             'lead_source_id' => 'nullable|exists:companies,id',
 
             // Remarks

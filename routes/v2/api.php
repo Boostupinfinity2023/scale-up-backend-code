@@ -125,4 +125,6 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
     Route::get('/notifications/feed', [NotificationFeedController::class, 'index']);
 
     Route::post('/company/create', [CompanyController::class, 'createAppCompany']);
+    Route::get('/setting/setrates', [\App\Http\Controllers\Setting\SettingController::class, 'getchargePerKm']);
+
 });

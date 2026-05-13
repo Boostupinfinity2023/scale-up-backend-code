@@ -89,7 +89,7 @@ class Lead extends Controller
     {
         try {
             $data = DB::table('companies')
-                ->select('companies.id', 'companies.owner_name')
+                ->select('companies.id', 'companies.owner_name','companies.address','companies.city','companies.state')
                 ->join('usr_assigned_company', 'companies.id', '=', 'usr_assigned_company.cmp_id')
                 ->where('companies.company_type', $type)
                 ->where('usr_assigned_company.usr_id', auth()->id()) //  FILTER BY USER

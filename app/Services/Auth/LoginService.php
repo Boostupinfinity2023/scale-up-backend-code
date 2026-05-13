@@ -112,8 +112,12 @@ class LoginService
         }
 
         $userData = $userData->first();
-        if ($userData->role_id !== 1) {
-            throw new Exception('Access restricted: Only authorized Sales Agents can access this application.', 403);
+   
+        if ($userData->role_id !== 1 && $userData->role_id !== 2) {
+            throw new Exception(
+                'Access restricted: Only authorized Sales Agents can access this application.',
+                403
+            );
         }
         // Check wrong password attempts
         $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
@@ -172,7 +176,7 @@ class LoginService
             return true;
         }
         $loggedAt = now()->format('Y-m-d H:i:s');
-        $ip       = request()->ip();
+        $ip = request()->ip();
         $explainText = "Failed login attempt for user {$user_name} on {$loggedAt} from IP {$ip} (Wrong password)";
         (new \App\Services\History())->store([
             'explain_text' => $explainText,

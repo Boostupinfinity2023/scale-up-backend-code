@@ -10,6 +10,7 @@ use App\Services\Users\Visit_Schedule;
 use App\Services\Lead\LeadImageServices;
 use App\Services\Lead\LeadLogService;
 use App\Traits\UserHierarchy;
+use App\Services\Location\VisitLocationService;
 
 class LeadService
 {
@@ -1482,7 +1483,6 @@ class LeadService
             $data['create_by'] = auth()->id();
 
             $lead = LeadModules::create($data);
-
             $leadLogService = new LeadLogService();
 
             $leadLogService->createLog(
@@ -1524,6 +1524,16 @@ class LeadService
             $visitService = new Visit_Schedule();
             $visitService->createVisit($visitData, false);
 
+            if (!empty($data['image'])) {
+
+                $imageService = new LeadImageServices();
+
+                $imageService->processLeadImages(
+                    $lead->id,
+                    $data['image']
+                );
+            }
+
             if (!empty($data['remarks'])) {
                 $visitService->createComment(
                     [
@@ -1536,6 +1546,15 @@ class LeadService
                     $lead->id
                 );
             }
+            $locationService = new VisitLocationService();
+           
+            $locationService->store(
+                auth()->id(),
+                $data['latitude'] ?? null,
+                $data['longitude'] ?? null,
+                $lead->id,
+                'lead'
+            );
             DB::commit();
             return [
                 "success" => true,
@@ -1547,6 +1566,7 @@ class LeadService
             throw $e;
         }
     }
+
 
     public function update($leadId, array $data = [])
     {
