@@ -38,7 +38,7 @@ class LeadVisitRequest extends FormRequest
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
             'status' => 'required|integer',
-            'priority' => 'required|string',
+            'priority' => 'nullable|string',
             'remarks' => 'nullable|string',
 
             'requirement' => [
