@@ -3,7 +3,7 @@
 namespace App\Services\Activity;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
+use App\Traits\UserHierarchy;
 
 class ActivityListService
 {
@@ -22,6 +22,11 @@ class ActivityListService
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
             ->leftJoin('users as u', 'a.created_by', '=', 'u.id');
+
+        $baseQuery = UserHierarchy::applyUserScope(
+            $baseQuery,
+            'u'
+        );
 
         /* ================= APPLY FILTER ================= */
         if (!empty($activityType)) {

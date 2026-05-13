@@ -2,12 +2,13 @@
 
 namespace App\Traits;
 
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class UserHierarchy
 {
     public static function applyUserScope(
-        Builder $query,
+        EloquentBuilder|QueryBuilder $query,
         string $table = 'users'
     ) {
         $loginUser = auth()->user();
@@ -39,19 +40,34 @@ class UserHierarchy
 
             return $query->where(function ($q) use ($loginUser, $table) {
 
-                $q->where("$table.parent_user_id", $loginUser->id)
+                // BM self
+                $q->where("$table.id", $loginUser->id)
 
-                    ->orWhereIn("$table.parent_user_id", function ($sub) use ($loginUser) {
+                    // ASM under BM
+                    ->orWhere(function ($asmQuery) use ($loginUser, $table) {
 
-                        $sub->select('id')
-                            ->from('users')
-                            ->where('parent_user_id', $loginUser->id)
-                            ->where('role_id', 3);
+                        $asmQuery->where("$table.parent_user_id", $loginUser->id)
+                            ->where("$table.role_id", 2);
                     })
 
-                    ->orWhere("$table.id", $loginUser->id);
+                    // Agents under ASM
+                    ->orWhere(function ($agentQuery) use ($loginUser, $table) {
+
+                        $agentQuery->whereIn(
+                            "$table.parent_user_id",
+                            function ($sub) use ($loginUser) {
+
+                                $sub->select('id')
+                                    ->from('users')
+                                    ->where('parent_user_id', $loginUser->id)
+                                    ->where('role_id', 2);
+                            }
+                        )
+                            ->where("$table.role_id", 1);
+                    });
             });
         }
+
 
         // Sale Agent
         if ($loginUser->role_id == 1) {

@@ -4,174 +4,375 @@ namespace App\Services\Workplan;
 
 use App\Models\Workplan;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
+use App\Traits\UserHierarchy;
 use Illuminate\Support\Facades\DB;
 use App\Services\Workplan\WorkplanNotifiaction;
 
 class WorkplanService
 {
-    public function __construct(private Workplancache $cache)
-    {
-    }
+    public function __construct(private Workplancache $cache) {}
 
-    public function groupedSummary($request)
+    public function groupedSummary(Request $request): array
     {
         $filter = $request->input('filter', []);
-        $page = $request->input('page', 1);
-        $limit = $request->input('limit');
+
+        $page  = (int) $request->input('page', 1);
+        $limit = (int) $request->input('limit', 20);
 
         $dateFrom = isset($filter['date']['start'])
-            ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
+            ? date('Y-m-d', strtotime($filter['date']['start']))
+            : null;
+
         $dateTo = isset($filter['date']['end'])
-            ? date('Y-m-d', strtotime($filter['date']['end'])) : null;
+            ? date('Y-m-d', strtotime($filter['date']['end']))
+            : null;
+
+        // Cache Key
 
         $cacheKey = $this->cache->summaryKey([
+
             'date_from' => $dateFrom,
-            'date_to' => $dateTo,
-            'state' => $filter['state'] ?? null,
-            'city' => $filter['city'] ?? null,
-            'user_id' => $filter['user_id'] ?? null,
-            'page' => $page,
-            'limit' => $limit,
+            'date_to'   => $dateTo,
+
+            'state'     => $filter['state'] ?? null,
+            'city'      => $filter['city'] ?? null,
+            'user_id'   => $filter['user_id'] ?? null,
+
+            'page'      => $page,
+            'limit'     => $limit,
         ]);
 
-        $data = $this->cache->remember($cacheKey, function () use ($filter, $dateFrom, $dateTo, $page, $limit) {
-            $query = Workplan::query()
-                ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
-                ->leftJoin(DB::raw('(
-                    SELECT
-                        wp_inner.user_id,
-                        COUNT(cr.id) AS pending_requests
-                    FROM usr_work_plans wp_inner
-                    INNER JOIN usr_work_plan_change_requests cr
-                        ON cr.work_plan_id = wp_inner.id
-                        AND cr.status = \'pending\'
-                    GROUP BY wp_inner.user_id
-                ) AS cr_counts'), 'cr_counts.user_id', '=', 'usr_work_plans.user_id')
-                ->select(
+        // Cache Remember
+
+        $data = $this->cache->remember(
+            $cacheKey,
+
+            function () use (
+                $filter,
+                $dateFrom,
+                $dateTo,
+                $page,
+                $limit
+            ) {
+
+                $query = Workplan::query()
+
+                    ->leftJoin(
+                        'users',
+                        'users.id',
+                        '=',
+                        'usr_work_plans.user_id'
+                    )
+
+                    ->leftJoin(
+                        DB::raw('(
+                            SELECT
+                                wp_inner.user_id,
+                                COUNT(cr.id) AS pending_requests
+                            FROM usr_work_plans wp_inner
+                            INNER JOIN usr_work_plan_change_requests cr
+                                ON cr.work_plan_id = wp_inner.id
+                                AND cr.status = "pending"
+                            GROUP BY wp_inner.user_id
+                        ) AS cr_counts'),
+                        'cr_counts.user_id',
+                        '=',
+                        'usr_work_plans.user_id'
+                    );
+
+                // User Hierarchy Scope
+
+                UserHierarchy::applyUserScope(
+                    $query,
+                    'users'
+                );
+
+                // Select
+
+
+                $query->select(
+
                     'usr_work_plans.user_id',
+
                     'users.user_name',
+
                     'users.email as user_email',
+
                     DB::raw('COUNT(*) as total'),
-                    DB::raw('MAX(usr_work_plans.date) as last_date'),
-                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.city  ORDER BY usr_work_plans.city  SEPARATOR ",") as cities'),
-                    DB::raw('GROUP_CONCAT(DISTINCT usr_work_plans.state ORDER BY usr_work_plans.state SEPARATOR ",") as states'),
-                    DB::raw('COALESCE(MAX(cr_counts.pending_requests), 0) as pending_requests') // ← new
+
+                    DB::raw(
+                        'MAX(usr_work_plans.date) as last_date'
+                    ),
+
+                    DB::raw(
+                        'GROUP_CONCAT(
+                            DISTINCT usr_work_plans.city
+                            ORDER BY usr_work_plans.city
+                            SEPARATOR ","
+                        ) as cities'
+                    ),
+
+                    DB::raw(
+                        'GROUP_CONCAT(
+                            DISTINCT usr_work_plans.state
+                            ORDER BY usr_work_plans.state
+                            SEPARATOR ","
+                        ) as states'
+                    ),
+
+                    DB::raw(
+                        'COALESCE(
+                            MAX(cr_counts.pending_requests),
+                            0
+                        ) as pending_requests'
+                    )
                 )
-                ->groupBy('usr_work_plans.user_id', 'users.user_name', 'users.email');
 
-            if ($dateFrom && $dateTo) {
-                $query->whereBetween('usr_work_plans.date', [$dateFrom, $dateTo]);
+                    ->groupBy(
+                        'usr_work_plans.user_id',
+                        'users.user_name',
+                        'users.email'
+                    );
+
+                // Filters
+
+
+                if ($dateFrom && $dateTo) {
+
+                    $query->whereBetween(
+                        'usr_work_plans.date',
+                        [$dateFrom, $dateTo]
+                    );
+                }
+
+                if (!empty($filter['state'])) {
+
+                    $query->where(
+                        'usr_work_plans.state',
+                        $filter['state']
+                    );
+                }
+
+                if (!empty($filter['city'])) {
+
+                    $query->where(
+                        'usr_work_plans.city',
+                        $filter['city']
+                    );
+                }
+
+                if (!empty($filter['user_id'])) {
+
+                    $query->where(
+                        'usr_work_plans.user_id',
+                        $filter['user_id']
+                    );
+                }
+
+                // Pagination
+
+                $result = $query
+                    ->orderByDesc('total')
+                    ->paginate(
+                        $limit,
+                        ['*'],
+                        'page',
+                        $page
+                    );
+
+                // Response
+
+                return [
+
+                    'data' => collect($result->items())
+                        ->map(fn($row) => [
+
+                            'user_id' => $row->user_id,
+
+                            'user_name' => $row->user_name,
+
+                            'user_email' => $row->user_email,
+
+                            'total' => (int) $row->total,
+
+                            'lastDate' => $row->last_date,
+
+                            'cities' => $row->cities
+                                ? explode(',', $row->cities)
+                                : [],
+
+                            'states' => $row->states
+                                ? explode(',', $row->states)
+                                : [],
+
+                            'pending_requests' =>
+                            (int) $row->pending_requests,
+                        ]),
+
+                    'meta' => [
+
+                        'total' =>
+                        $result->total(),
+
+                        'active_page' =>
+                        $result->currentPage(),
+
+                        'limit' =>
+                        $result->perPage(),
+
+                        'pages' =>
+                        $result->lastPage(),
+                    ],
+                ];
             }
-            if (!empty($filter['state']))
-                $query->where('usr_work_plans.state', $filter['state']);
-            if (!empty($filter['city']))
-                $query->where('usr_work_plans.city', $filter['city']);
-            if (!empty($filter['user_id']))
-                $query->where('usr_work_plans.user_id', $filter['user_id']);
-
-            $result = $query->orderByDesc('total')->paginate($limit, ['*'], 'page', $page);
-
-            return [
-                'data' => collect($result->items())->map(fn($row) => [
-                    'user_id' => $row->user_id,
-                    'user_name' => $row->user_name,
-                    'user_email' => $row->user_email,
-                    'total' => (int) $row->total,
-                    'lastDate' => $row->last_date,
-                    'cities' => $row->cities ? explode(',', $row->cities) : [],
-                    'states' => $row->states ? explode(',', $row->states) : [],
-                    'pending_requests' => (int) $row->pending_requests, // ← new
-                ]),
-                'meta' => [
-                    'total' => $result->total(),
-                    'active_page' => $result->currentPage(),
-                    'limit' => $result->perPage(),
-                    'pages' => $result->lastPage(),
-                ],
-            ];
-        });
+        );
 
         return [
+
             'data' => $data['data'],
-            'message' => 'No data found',
+
+            'message' => $data['data']->isEmpty()
+                ? 'No data found'
+                : 'Success',
+
             'meta' => $data['meta'],
         ];
     }
 
 
-    public function agentPlans(Request $request, int $userId)
+
+    public function agentPlans(Request $request, int $userId): array
     {
+
         $filter = $request->input('filter', []);
         $dateFrom = isset($filter['date']['start'])
-            ? date('Y-m-d', strtotime($filter['date']['start'])) : null;
+            ? date('Y-m-d', strtotime($filter['date']['start']))
+            : null;
+
         $dateTo = isset($filter['date']['end'])
-            ? date('Y-m-d', strtotime($filter['date']['end'])) : null;
+            ? date('Y-m-d', strtotime($filter['date']['end']))
+            : null;
 
-        $cacheKey = $this->cache->agentKey($userId, [
-            'date_from' => $dateFrom,
-            'date_to' => $dateTo,
-        ]);
+        // Cache Key
 
-        $data = $this->cache->remember($cacheKey, function () use ($userId, $dateFrom, $dateTo) {
-            $query = Workplan::query()
-                ->leftJoin('users', 'users.id', '=', 'usr_work_plans.user_id')
-                ->leftJoin('usr_work_plan_change_requests as cr', function ($join) {
-                    $join->on('cr.work_plan_id', '=', 'usr_work_plans.id')
-                        ->whereRaw('cr.id = (
-                             SELECT MAX(id)
-                             FROM usr_work_plan_change_requests
-                             WHERE work_plan_id = usr_work_plans.id
-                         )');
-                })
-                ->select(
+        $cacheKey = $this->cache->agentKey(
+            $userId,
+            [
+                'date_from' => $dateFrom,
+                'date_to'   => $dateTo,
+            ]
+        );
+
+        // Cache Remember
+
+        $data = $this->cache->remember(
+            $cacheKey,
+
+            function () use (
+                $userId,
+                $dateFrom,
+                $dateTo
+            ) {
+
+                $query = Workplan::query()
+
+                    ->leftJoin(
+                        'users',
+                        'users.id',
+                        '=',
+                        'usr_work_plans.user_id'
+                    )
+
+                    ->leftJoin(
+                        'usr_work_plan_change_requests as cr',
+
+                        function ($join) {
+
+                            $join->on(
+                                'cr.work_plan_id',
+                                '=',
+                                'usr_work_plans.id'
+                            )
+
+                                ->whereRaw('
+                                cr.id = (
+                                    SELECT MAX(id)
+                                    FROM usr_work_plan_change_requests
+                                    WHERE work_plan_id =
+                                    usr_work_plans.id
+                                )
+                            ');
+                        }
+                    );
+
+                // User Hierarchy Scope
+
+                UserHierarchy::applyUserScope(
+                    $query,
+                    'users'
+                );
+
+                // Select
+
+                $query->select(
                     'usr_work_plans.*',
                     'users.user_name',
                     'users.email as user_email',
-                    'cr.id          as cr_id',
-                    'cr.status      as cr_status',
-                    'cr.old_state   as cr_old_state',
-                    'cr.old_city    as cr_old_city',
-                    'cr.old_date    as cr_old_date',
-                    'cr.new_state   as cr_new_state',
-                    'cr.new_city    as cr_new_city',
-                    'cr.new_date    as cr_new_date',
-                    'cr.reason      as cr_reason'
-                )
-                ->where('usr_work_plans.user_id', $userId);
+                    'cr.id        as cr_id',
+                    'cr.status    as cr_status',
+                    'cr.old_state as cr_old_state',
+                    'cr.old_city  as cr_old_city',
+                    'cr.old_date  as cr_old_date',
+                    'cr.new_state as cr_new_state',
+                    'cr.new_city  as cr_new_city',
+                    'cr.new_date  as cr_new_date',
+                    'cr.reason    as cr_reason'
+                )->where(
+                    'usr_work_plans.user_id',
+                    $userId
+                );
 
-            if ($dateFrom && $dateTo) {
-                $query->whereBetween('usr_work_plans.date', [$dateFrom, $dateTo]);
+                // Date Filter
+                if ($dateFrom && $dateTo) {
+                    $query->whereBetween(
+                        'usr_work_plans.date',
+                        [$dateFrom, $dateTo]
+                    );
+                }
+
+                // Response
+
+                return $query->orderByDesc(
+                    'usr_work_plans.date'
+                )->get()
+                    ->map(fn($row) => [
+                        'id' => $row->id,
+                        'user_id' => $row->user_id,
+                        'user_name' => $row->user_name,
+                        'user_email' => $row->user_email,
+                        'state' => $row->state,
+                        'city' => $row->city,
+                        'date' => $row->date,
+                        'change_request' => $row->cr_id
+                            ? [
+                                'id' => $row->cr_id,
+                                'status' => $row->cr_status,
+                                'old_state' => $row->cr_old_state,
+                                'old_city' => $row->cr_old_city,
+                                'old_date' => $row->cr_old_date,
+                                'new_state' => $row->cr_new_state,
+                                'new_city' => $row->cr_new_city,
+                                'new_date' => $row->cr_new_date,
+                                'reason' => $row->cr_reason,
+                            ]
+                            : null,
+                    ]);
             }
-
-            return $query
-                ->orderByDesc('usr_work_plans.date')
-                ->get()
-                ->map(fn($row) => [
-                    'id' => $row->id,
-                    'user_id' => $row->user_id,
-                    'user_name' => $row->user_name,
-                    'user_email' => $row->user_email,
-                    'state' => $row->state,
-                    'city' => $row->city,
-                    'date' => $row->date,
-                    'change_request' => $row->cr_id ? [
-                        'id' => $row->cr_id,
-                        'status' => $row->cr_status,
-                        'old_state' => $row->cr_old_state,
-                        'old_city' => $row->cr_old_city,
-                        'old_date' => $row->cr_old_date,
-                        'new_state' => $row->cr_new_state,
-                        'new_city' => $row->cr_new_city,
-                        'new_date' => $row->cr_new_date,
-                        'reason' => $row->cr_reason,
-                    ] : null,
-                ]);
-        });
+        );
 
         return [
             'data' => $data,
-            'message' => 'No data found',
+            'message' => $data->isEmpty() ? 'No data found' : 'Success',
             'meta' => [],
         ];
     }
@@ -184,7 +385,8 @@ class WorkplanService
 
             $workplan = Workplan::create($data);
 
-            $this->cache->flush();
+            $this->cache->flushPrefix('workplan_agent_' . $workplan->user_id);
+            $this->cache->flushPrefix('workplan_summary');
 
             app(WorkplanNotifiaction::class)->create($workplan);
 

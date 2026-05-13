@@ -4,6 +4,7 @@ namespace App\Services\ReportGenerate\Exports;
 
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Traits\UserHierarchy;
 
 class AttendanceExportReport
 {
@@ -14,21 +15,13 @@ class AttendanceExportReport
         $this->progressCallback = $progressCallback;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | COUNT FOR PROGRESS
-    |--------------------------------------------------------------------------
-    */
-    public function getCount(array $filters): int
+    protected function attendanceFilter($query, $filters)
     {
-        return DB::table('attendance_sheet')
-            ->leftJoin('users', 'users.id', '=', 'attendance_sheet.usr_id')
-
-            ->when(
-                !empty($filters["user_id"]),
-                fn($q) =>
-                $q->where("users.id", $filters["user_id"])
-            )
+        return $query->when(
+            !empty($filters["user_id"]),
+            fn($q) =>
+            $q->where("users.id", $filters["user_id"])
+        )
 
             ->when(
                 !empty($filters["work_mode"]),
@@ -54,9 +47,34 @@ class AttendanceExportReport
                     $filters["dateRange"]["from"] . " 00:00:00",
                     $filters["dateRange"]["to"] . " 23:59:59",
                 ])
-            )
+            );
+    }
 
-            ->count();
+
+    protected function baseQuery($filters)
+    {
+        $query = $this->attendanceFilter(
+            DB::table('attendance_sheet')
+                ->leftJoin('users', 'users.id', '=', 'attendance_sheet.usr_id'),
+            $filters
+        );
+
+        $query = UserHierarchy::applyUserScope(
+            $query,
+            'users'
+        );
+        return $query;
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | COUNT FOR PROGRESS
+    |--------------------------------------------------------------------------
+    */
+    public function getCount(array $filters): int
+    {
+        return $this->baseQuery($filters)->count();
     }
 
     /*
@@ -86,41 +104,7 @@ class AttendanceExportReport
 
         $sr = 1;
 
-        DB::table('attendance_sheet')
-            ->leftJoin('users', 'users.id', '=', 'attendance_sheet.usr_id')
-
-            ->when(
-                !empty($filters["user_id"]),
-                fn($q) =>
-                $q->where("users.id", $filters["user_id"])
-            )
-
-            ->when(
-                !empty($filters["work_mode"]),
-                fn($q) =>
-                $q->where("attendance_sheet.work_mode", $filters["work_mode"])
-            )
-
-            ->when(
-                !empty($filters["name"]),
-                fn($q) =>
-                $q->where("users.user_name", "like", "%" . trim($filters["name"]) . "%")
-            )
-
-            ->when(
-                !empty($filters["email"]),
-                fn($q) =>
-                $q->where("users.email", "like", "%" . trim($filters["email"]) . "%")
-            )
-
-            ->when(
-                !empty($filters["dateRange"]["from"]) && !empty($filters["dateRange"]["to"]),
-                fn($q) => $q->whereBetween("attendance_sheet.clockIn", [
-                    $filters["dateRange"]["from"] . " 00:00:00",
-                    $filters["dateRange"]["to"] . " 23:59:59",
-                ])
-            )
-
+        $this->baseQuery($filters)
             ->select(
                 'attendance_sheet.*',
                 'users.user_name',

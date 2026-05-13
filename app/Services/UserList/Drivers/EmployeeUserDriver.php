@@ -4,6 +4,7 @@ namespace App\Services\UserList\Drivers;
 
 use App\Services\UserList\UserDriverInterface;
 use Illuminate\Support\Facades\DB;
+use App\Traits\UserHierarchy;
 
 class EmployeeUserDriver implements UserDriverInterface
 {
@@ -21,7 +22,7 @@ class EmployeeUserDriver implements UserDriverInterface
 
         // Apply type-based filter
         $this->applyTypeCondition($query);
-
+        UserHierarchy::applyUserScope($query);
         $row = $query->first(['id', 'user_name as name']);
 
         if (!$row) {
@@ -43,7 +44,7 @@ class EmployeeUserDriver implements UserDriverInterface
 
         // Apply type-based filter
         $this->applyTypeCondition($query);
-
+        UserHierarchy::applyUserScope($query);
         return $query
             ->when($search, fn($q) => $q->where('user_name', 'like', "%{$search}%"))
             ->orderBy('user_name')

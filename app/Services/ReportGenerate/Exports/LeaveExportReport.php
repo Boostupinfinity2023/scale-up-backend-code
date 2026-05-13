@@ -3,6 +3,7 @@
 namespace App\Services\ReportGenerate\Exports;
 
 use Illuminate\Support\Facades\DB;
+use App\Traits\UserHierarchy;
 
 class LeaveExportReport
 {
@@ -13,21 +14,13 @@ class LeaveExportReport
         $this->progressCallback = $progressCallback;
     }
 
-    /*
-    |--------------------------------------------------------------------------
-    | COUNT FOR PROGRESS
-    |--------------------------------------------------------------------------
-    */
-    public function getCount(array $filters): int
+    protected function applyFilters($query, array $filters)
     {
-        return DB::table('usr_leaves')
-            ->leftJoin('users', 'usr_leaves.user_id', '=', 'users.id')
-
-            ->when(
-                !empty($filters['user_id']),
-                fn($q) =>
-                $q->where('users.user_name', $filters['user_id'])
-            )
+        return $query->when(
+            !empty($filters['user_id']),
+            fn($q) =>
+            $q->where('users.user_name', $filters['user_id'])
+        )
 
             ->when(
                 !empty($filters['leave_type']),
@@ -53,9 +46,27 @@ class LeaveExportReport
                 !empty($filters['status']),
                 fn($q) =>
                 $q->where('usr_leaves.status', $filters['status'])
-            )
+            );
+    }
 
-            ->count();
+    protected function baseQuery($filters)
+    {
+        $query = DB::table('usr_leaves')
+            ->leftJoin('users', 'usr_leaves.user_id', '=', 'users.id');
+        UserHierarchy::applyUserScope($query);
+        return $this->applyFilters($query, $filters);
+    }
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | COUNT FOR PROGRESS
+    |--------------------------------------------------------------------------
+    */
+    public function getCount(array $filters): int
+    {
+        $query = $this->baseQuery($filters);
+        return $query->count();
     }
 
     /*
@@ -81,45 +92,12 @@ class LeaveExportReport
 
         $sr = 1;
 
-        DB::table('usr_leaves')
-            ->leftJoin('users', 'usr_leaves.user_id', '=', 'users.id')
 
-            ->when(
-                !empty($filters['user_id']),
-                fn($q) =>
-                $q->where('users.user_name', $filters['user_id'])
-            )
-
-            ->when(
-                !empty($filters['leave_type']),
-                fn($q) =>
-                $q->where('usr_leaves.leave_type', $filters['leave_type'])
-            )
-
-            ->when(
-                !empty($filters['from_date']) && !empty($filters['to_date']),
-                fn($q) => $q->whereBetween('usr_leaves.from_date', [
-                    $filters['from_date'],
-                    $filters['to_date'] . ' 23:59:59'
-                ])
-            )
-
-            ->when(
-                !empty($filters['leave_duration']),
-                fn($q) =>
-                $q->where('usr_leaves.leave_duration', $filters['leave_duration'])
-            )
-
-            ->when(
-                !empty($filters['status']),
-                fn($q) =>
-                $q->where('usr_leaves.status', $filters['status'])
-            )
-
-            ->select(
-                'usr_leaves.*',
-                'users.user_name as user_name'
-            )
+        $query = $this->baseQuery($filters);
+        $query->select(
+            'usr_leaves.*',
+            'users.user_name as user_name'
+        )
 
             ->orderByDesc('usr_leaves.id')
 
