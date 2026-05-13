@@ -103,7 +103,7 @@ class Visit_Schedule
                     ]);
                     $leadLogService = new LeadLogService();
                     $leadLogService->createLog(
-                        $req['source_id'],
+                        $Visit_requirement ? $visit->id : $req['source_id'],
                         'requirement_added',
                         $requirement->id,
                         auth()->id()
