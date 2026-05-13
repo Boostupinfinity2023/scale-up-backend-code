@@ -108,7 +108,6 @@ class WorkplanController extends Controller
         } catch (\Throwable $th) {
             throw $th;
         }
-
     }
     public function getAppUserWorkPlans(int $userId, Request $request)
     {

@@ -1,22 +1,23 @@
 <?php
+
 namespace App\Services\Expense;
+
 use App\Models\Expense\ExpenseModules;
-use Illuminate\Support\Facades\Log;
+use App\Traits\UserHierarchy;
 use Illuminate\Support\Facades\DB;
 use App\Services\Media\MediaService;
 use Exception;
-use Illuminate\Http\Request;
 use App\Repositories\KPI\kpi;
+
 class ExpenseService
 {
     public function index()
     {
         try {
             $filters = request()->post('filter');
-    
+
             $view = request()->get('view') ??  null;
-            if($view === 'kpi')
-            {
+            if ($view === 'kpi') {
                 return [
                     'status' => 'success',
                     'message' => 'expense fetch successfully.',
@@ -25,13 +26,12 @@ class ExpenseService
                     'kpi' => (new kpi)->expenses(),
                 ];
             }
-            
+
             $cleanFilters = array_filter([
                 'cmp_expense.id'     => $filters['expenseId'] ?? null,
                 'cmp_expense.status' => $filters['status'] ?? null,
                 'cmp_expense.title'  => !empty($filters['title']) ? ['like' => $filters['title']] : null,
-                'cmp_expense.add_by' => auth()->id(),
-            ], function($value) {
+            ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;
                 }
@@ -40,14 +40,14 @@ class ExpenseService
                 }
                 return true;
             });
-            
+
             $dateRange = $filters['dateRange'] ?? null;
             if ($dateRange && isset($dateRange['from'], $dateRange['to'])) {
                 $cleanFilters['cmp_expense.created_at'] = [
                     'between' => [$dateRange['from'], $dateRange['to']]
                 ];
             }
-            
+
             $lead_table = (new \App\Services\Global_Service\table())->getTableData([
                 'table' => 'cmp_expense',
                 'select' => ["cmp_expense.*", "users.user_name as add_by_name", "users.email as add_by_email"],
@@ -58,9 +58,15 @@ class ExpenseService
                         'on' => ['cmp_expense.add_by', '=', 'users.id']
                     ]
                 ],
-                'filters' => $cleanFilters
+                'filters' => $cleanFilters,
+                'custom_query' => function ($query) {
+                    return UserHierarchy::applyUserScope(
+                        $query,
+                        'users'
+                    );
+                }
             ]);
-            
+
             return [
                 'status' => 'success',
                 'message' => 'Company Expense fetch successfully.',
@@ -68,10 +74,10 @@ class ExpenseService
                 'meta' => $lead_table['meta'] ?? []
             ];
         } catch (Exception $e) {
-           throw $e;
+            throw $e;
         }
     }
-    
+
     public function expense_kpi()
     {
         $data = ExpenseModules::selectRaw("
@@ -81,7 +87,7 @@ class ExpenseService
             SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected,
             SUM(amount) as budget_used
         ")->first();
-    
+
         return [
             'total_expense' => (int)$data->total_expense,
             'approved'      => (int)$data->approved,
@@ -91,50 +97,49 @@ class ExpenseService
         ];
     }
 
-    
+
     public function create($data)
     {
         try {
-                $data['add_by'] = auth()->user()->id;
-                $data['last_modified_by'] = auth()->id();  
-                DB::beginTransaction();
-                $expense = ExpenseModules::create($data);
-                $uploaded_tmp_files = [];
-                 if(isset($data['attachments'])) {
-                       foreach ($data['attachments'] as $fileName) {
-                         $media = (new MediaService)->tmp_to_moveBucket($fileName);
-            
-                         if($media['status']) {
-                            $uploaded_tmp_files[] = $media['tmp_path'];
-                         }
-                         $saved = (new MediaService)->store($media['file_name'], [
-                            "size" => $media['size_kb'],
-                            "type" => $media['mime_type'],
-                            "ref_table"=> 'cmp_expense',
-                            'ref_id'=>$expense->id,
-                            "hash" => base64_encode($media['file_name']),
-                            "storage_type" => "private",
-                            "access_type" => "private"
-                         ]); 
-                       }  
-                 } 
-                foreach($uploaded_tmp_files as $file) {
-                    if(file_exists($file)) unlink($file);
+            $data['add_by'] = auth()->user()->id;
+            $data['last_modified_by'] = auth()->id();
+            DB::beginTransaction();
+            $expense = ExpenseModules::create($data);
+            $uploaded_tmp_files = [];
+            if (isset($data['attachments'])) {
+                foreach ($data['attachments'] as $fileName) {
+                    $media = (new MediaService)->tmp_to_moveBucket($fileName);
+
+                    if ($media['status']) {
+                        $uploaded_tmp_files[] = $media['tmp_path'];
+                    }
+                    $saved = (new MediaService)->store($media['file_name'], [
+                        "size" => $media['size_kb'],
+                        "type" => $media['mime_type'],
+                        "ref_table" => 'cmp_expense',
+                        'ref_id' => $expense->id,
+                        "hash" => base64_encode($media['file_name']),
+                        "storage_type" => "private",
+                        "access_type" => "private"
+                    ]);
                 }
+            }
+            foreach ($uploaded_tmp_files as $file) {
+                if (file_exists($file)) unlink($file);
+            }
             DB::commit();
             return [
                 'success' => true,
                 'message' => "Expense add successfully.",
                 'data' => $expense
             ];
-            
         } catch (Exception $e) {
-          DB::rollBack();
-          throw $e;
+            DB::rollBack();
+            throw $e;
         }
     }
-    
-    
+
+
     public function update($id, $data)
     {
         try {
@@ -146,11 +151,11 @@ class ExpenseService
                     'message' => 'Expense not found.'
                 ];
             }
-    
-            $old = $expense->toArray();   
+
+            $old = $expense->toArray();
             $expense->update($data);
             $new = $expense->fresh()->toArray();
-    
+
             $changes = [];
             foreach ($data as $key => $value) {
                 if (($old[$key] ?? null) != ($new[$key] ?? null)) {

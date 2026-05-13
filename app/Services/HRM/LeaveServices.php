@@ -4,6 +4,7 @@ namespace App\Services\HRM;
 
 use App\Models\HRM\Leave;
 use App\Services\Media\moveBucket;
+use App\Traits\UserHierarchy;
 
 class LeaveServices
 {
@@ -21,6 +22,7 @@ class LeaveServices
                     'usr_leaves.*',
                     'users.user_name as user_name',
                 );
+            UserHierarchy::applyUserScope($query);
 
             $filters = $request->filter ?? [];
 

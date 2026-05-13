@@ -2,14 +2,12 @@
 
 namespace App\Services\Users;
 
-use Carbon\Carbon;
-use App\Services\Notification as Notify;
 use Illuminate\Support\Facades\DB;
 use App\Models\Users\Attendance;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Http;
+use App\Traits\UserHierarchy;
+use Exception;
 
 class AttendanceService
 {
@@ -215,6 +213,13 @@ class AttendanceService
                     ]
                 ],
                 "filters" => $cleanFilters,
+                'custom_query' => function ($query) {
+                    return UserHierarchy::applyUserScope(
+                        $query,
+                        'users'
+                    );
+                }
+
             ]);
             return [
                 'status' => 'success',

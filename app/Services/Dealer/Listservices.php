@@ -4,6 +4,7 @@ namespace App\Services\Dealer;
 
 use Illuminate\Support\Facades\DB;
 use App\Models\Dealer\DealerOrder;
+use App\Traits\UserHierarchy;
 
 class Listservices
 {
@@ -12,11 +13,12 @@ class Listservices
         try {
             $page = $request->page ?? 1;
             $limit = $request->limit ?? 10;
+            $sort_col = $request->sort_col ?? 'id';
+            $sort_dir = $request->sort_dir ?? 'desc';
 
             $query = DealerOrder::query()
                 ->leftJoin('companies', 'dealer_order.dealer_id', '=', 'companies.id')
                 ->leftJoin('users', 'dealer_order.created_by', '=', 'users.id')
-                ->where('dealer_order.created_by', auth()->id())
                 ->select(
                     'dealer_order.*',
                     'companies.owner_name as dealer_name',
@@ -24,10 +26,14 @@ class Listservices
                     'users.user_name as created_by'
                 );
 
+            // Apply hierarchy scope
+            $query = UserHierarchy::applyUserScope($query, 'users');
+
             $total = $query->count();
 
             $orders = $query->skip(($page - 1) * $limit)
                 ->take($limit)
+                ->orderBy($sort_col, $sort_dir)
                 ->get();
 
             return [
@@ -45,6 +51,8 @@ class Listservices
             throw $th;
         }
     }
+
+
     public function listApp($request)
     {
         try {

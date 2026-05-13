@@ -13,27 +13,37 @@ class kpi
         $today     = Carbon::today();
         $last7Days = Carbon::now()->subDays(7);
         $lateTime  = '10:15:00';
-        $totalEmployees = DB::table('users')
+
+
+        $baseQuery = DB::table('users');
+
+        $baseQuery = UserHierarchy::applyUserScope(
+            $baseQuery,
+            'users'
+        );
+        $totalEmployees = (clone $baseQuery)
             ->where('status', 'active')
             ->distinct('id')
             ->count('id');
 
-        $activeWorkforce = DB::table('users')
+        $activeWorkforce = (clone $baseQuery)
             ->where('status', 'active')
             ->distinct('id')
             ->count('id');
 
-        $presentToday = DB::table('attendance_sheet')
-            ->whereDate('created_at', $today)
-            ->whereNotNull('clockIn')
-            ->distinct('usr_id')
-            ->count('usr_id');
+        $presentToday = (clone $baseQuery)
+            ->join('attendance_sheet', 'users.id', '=', 'attendance_sheet.usr_id')
+            ->whereDate('attendance_sheet.created_at', $today)
+            ->whereNotNull('attendance_sheet.clockIn')
+            ->distinct('users.id')
+            ->count('users.id');
 
-        $lateArrivals = DB::table('attendance_sheet')
-            ->whereBetween('created_at', [$last7Days, Carbon::now()])
-            ->whereNotNull('clockIn')
-            ->whereTime('clockIn', '>', $lateTime)
-            ->distinct('usr_id')
+        $lateArrivals = (clone $baseQuery)
+            ->join('attendance_sheet', 'users.id', '=', 'attendance_sheet.usr_id')
+            ->whereBetween('attendance_sheet.created_at', [$last7Days, Carbon::now()])
+            ->whereNotNull('attendance_sheet.clockIn')
+            ->whereTime('attendance_sheet.clockIn', '>', $lateTime)
+            ->distinct('users.id')
             ->count('usr_id');
 
         $absentToday = max($activeWorkforce - $presentToday, 0);
@@ -109,45 +119,63 @@ class kpi
         $startOfMonth = Carbon::now()->startOfMonth();
         $endOfMonth   = Carbon::now()->endOfMonth();
 
-        $totalLeads = DB::table('leads')
-            ->distinct('id')
-            ->count('id');
+        $baseQuery = DB::table('leads')->leftJoin('users as assign_to', 'assign_to.id', '=', 'leads.agent_id');
 
-        $activeLeads = DB::table('leads')
-            ->whereNotIn('lead_status', ['Won', 'Lost'])
-            ->distinct('id')
-            ->count('id');
+        $baseQuery = UserHierarchy::applyUserScope(
+            $baseQuery,
+            'assign_to'
+        );
 
-        $convertedLeads = DB::table('leads')
-            ->where('lead_status', 'Won')
-            ->distinct('id')
-            ->count('id');
 
-        $coldLeadsThisMonth = DB::table('leads')
-            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-            ->distinct('id')
-            ->count('id');
+        $totalLeads = (clone $baseQuery)
+            ->distinct('leads.id')
+            ->count('leads.id');
+
+        $activeLeads = (clone $baseQuery)
+            ->whereNotIn('leads.lead_status', ['Won', 'Lost'])
+            ->distinct('leads.id')
+            ->count('leads.id');
+
+        $convertedLeads = (clone $baseQuery)
+            ->where('leads.lead_status', 'Won')
+            ->distinct('leads.id')
+            ->count('leads.id');
+
+        $currentMonthLead = (clone $baseQuery)
+            ->whereBetween('leads.created_at', [
+                $startOfMonth,
+                $endOfMonth
+            ])
+            ->distinct('leads.id')
+            ->count('leads.id');
 
         return [
-            'totalLeads'  => $totalLeads,
-            'activeLeads' => $activeLeads,
-            'converted'   => $convertedLeads,
-            'courrntMonthLead'   => $coldLeadsThisMonth,
+            'totalLeads'      => $totalLeads,
+            'activeLeads'     => $activeLeads,
+            'converted'       => $convertedLeads,
+            'currentMonthLead' => $currentMonthLead,
         ];
     }
 
     public function expenses()
     {
-        $totalExpenses = DB::table('cmp_expense')
-            ->sum('price');
+        $query = DB::table('cmp_expense')
+            ->leftJoin('users', 'cmp_expense.add_by', '=', 'users.id');
 
-        $approvedAmount = DB::table('cmp_expense')
-            ->where('status', 'Approved')
-            ->sum('price');
+        $query = UserHierarchy::applyUserScope($query, 'users');
 
-        $pendingAmount = DB::table('cmp_expense')
-            ->where('status', 'Recent')
-            ->sum('price');
+        $totalExpenses = (clone $query)
+            ->sum('cmp_expense.price');
+
+        // Approved Expenses
+        $approvedAmount = (clone $query)
+            ->where('cmp_expense.status', 'Approved')
+            ->sum('cmp_expense.price');
+
+        // Pending Expenses
+        $pendingAmount = (clone $query)
+            ->where('cmp_expense.status', 'Recent')
+            ->sum('cmp_expense.price');
 
         $budgetUsed = $totalExpenses > 0
             ? round(($approvedAmount / $totalExpenses) * 100, 1)
