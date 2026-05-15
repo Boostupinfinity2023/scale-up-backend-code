@@ -41,10 +41,15 @@ class ExpenseService
                 return true;
             });
 
+
+            if (isset($filters['user']) && $filters['user'] != null) {
+                $cleanFilters['cmp_expense.add_by'] = $filters['user'];
+            }
+
             $dateRange = $filters['dateRange'] ?? null;
             if ($dateRange && isset($dateRange['from'], $dateRange['to'])) {
                 $cleanFilters['cmp_expense.created_at'] = [
-                    'between' => [$dateRange['from'], $dateRange['to']]
+                    'between' => [$dateRange['from'] . " 00:00:00", $dateRange['to'] . " 23:59:59"]
                 ];
             }
 

@@ -149,7 +149,8 @@ class WorkplanService
 
                     $query->where(
                         'usr_work_plans.state',
-                        $filter['state']
+                        'LIKE',
+                        "%" . $filter['state'] . "%"
                     );
                 }
 
@@ -157,7 +158,8 @@ class WorkplanService
 
                     $query->where(
                         'usr_work_plans.city',
-                        $filter['city']
+                        'LIKE',
+                        "%" . $filter['city'] . "%"
                     );
                 }
 

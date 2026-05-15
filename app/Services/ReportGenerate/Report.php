@@ -12,6 +12,7 @@ use App\Services\ReportGenerate\Exports\UserExportReport;
 use App\Services\ReportGenerate\Exports\LeaveExportReport;
 use App\Services\ReportGenerate\Exports\CompaniesExportReport;
 use App\Services\ReportGenerate\Exports\VisitExportReport;
+use App\Services\ReportGenerate\Exports\ExpenseExportReport;
 
 class Report
 {
@@ -59,7 +60,7 @@ class Report
             // Generate report
             match ($reportBy) {
                 'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
-                'expenses' => $this->exportExpensess($handle, $filters),
+                'expenses' => (new expenseExportReport($this->progressCallback))->export($handle, $filters),
                 'user_record' => (new UserExportReport($this->progressCallback))->export($handle, $filters),
                 'attendance_sheet' => (new AttendanceExportReport($this->progressCallback))->export($handle, $filters),
                 'leave_report' => (new LeaveExportReport($this->progressCallback))->export($handle, $filters),
@@ -138,7 +139,7 @@ class Report
 
             match ($reportBy) {
                 'leads_data' => (new LeadExportReport($this->progressCallback))->export($handle, $filters),
-                'expenses' => $this->exportExpensess($handle, $filters),
+                'expenses' => (new ExpenseExportReport($this->progressCallback))->export($handle, $filters),
                 'user_record' => (new UserExportReport($this->progressCallback))->export($handle, $filters),
                 'attendance_sheet' => (new AttendanceExportReport($this->progressCallback))->export($handle, $filters),
                 'leave_report' => (new LeaveExportReport($this->progressCallback))->export($handle, $filters),
@@ -162,7 +163,7 @@ class Report
     {
         return match ($reportBy) {
             'leads_data' => (new LeadExportReport())->getCount($filters),
-            'expenses' => DB::table('cmp_expense')->count(),
+            'expenses' => (new expenseExportReport())->getCount($filters),
             'user_record' => (new UserExportReport())->getCount($filters),
             'attendance_sheet' => (new AttendanceExportReport())->getCount($filters),
             'leave_report' => (new LeaveExportReport())->getCount($filters),
@@ -170,43 +171,5 @@ class Report
             'visit_report' => (new VisitExportReport())->getCount($filters),
             default => 0,
         };
-    }
-
-    /**
-     * Expense Report
-     */
-    private function exportExpensess($handle, array $filters)
-    {
-        fputcsv($handle, [
-            'Expense ID',
-            'Title',
-            'Date',
-            'Time',
-            'Price',
-            'Description',
-            'Status',
-            'Created at',
-        ]);
-
-        DB::table('cmp_expense')
-            ->orderBy('id')
-            ->chunk(500, function ($rows) use ($handle) {
-                foreach ($rows as $row) {
-                    fputcsv($handle, [
-                        $row->id,
-                        $row->title,
-                        $row->date,
-                        $row->time,
-                        $row->price,
-                        $row->description,
-                        $row->status,
-                        $row->created_at,
-                    ]);
-                }
-
-                if ($this->progressCallback) {
-                    call_user_func($this->progressCallback, count($rows));
-                }
-            });
     }
 }

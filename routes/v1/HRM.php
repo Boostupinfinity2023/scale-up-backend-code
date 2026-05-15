@@ -10,4 +10,5 @@ Route::prefix('v1')
 
         Route::post('/leave/create', [LeaveController::class, 'create']);
         Route::match(['GET', 'POST'], '/leave/list', [LeaveController::class, 'list']);
+        Route::post('/leave/approve', [LeaveController::class, 'approve']);
     });

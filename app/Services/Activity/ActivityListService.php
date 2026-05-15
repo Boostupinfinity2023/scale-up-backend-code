@@ -36,8 +36,29 @@ class ActivityListService
         if (!empty($search)) {
             $baseQuery->where(function ($q) use ($search) {
                 $q->where('a.customer_name', 'like', "%$search%")
-                    ->orWhere('a.phone_number', 'like', "%$search%");
+                    ->orWhere('a.phone_number', 'like', "%$search%")
+                    ->orWhere('a.meeting_title', 'like', "%$search%");
             });
+        }
+
+        if (!empty($filters['created_by'])) {
+            $createdById = $filters['created_by'];
+            $baseQuery->where('a.created_by', $createdById);
+        }
+
+        if (!empty($filters['state'])) {
+            $state = $filters['state'];
+            $baseQuery->where('a.state', $state);
+        }
+
+        if (!empty($filters['city'])) {
+            $city = $filters['city'];
+            $baseQuery->where('a.city', $city);
+        }
+
+        if (!empty($filters['meeting_date'])) {
+            $meetingDate = $filters['meeting_date'];
+            $baseQuery->whereDate('a.meeting_date', $meetingDate);
         }
 
         /* ================= TOTAL ================= */

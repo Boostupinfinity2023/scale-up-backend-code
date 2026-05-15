@@ -43,7 +43,7 @@ class VisitCreateRequest extends FormRequest
             'followup_date_to' => 'required|date',
             'time' => 'nullable|string',
             'status' => 'required|integer',
-            'priority' => 'required|string',
+            'priority' => 'nullable|string',
             'remarks' => 'nullable|string',
 
             'requirement' => [

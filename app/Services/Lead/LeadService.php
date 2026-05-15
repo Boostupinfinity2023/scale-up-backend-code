@@ -226,6 +226,10 @@ class LeadService
             $query->where('leads.lead_status', $filters['status']);
         }
 
+        if (!empty($filters['state'])) {
+            $query->where('leads.state', 'like', '%' . $filters['state'] . '%');
+        }
+
         if (!empty($filters['client_interest'])) {
             $query->where('leads.client_interest', $filters['client_interest']);
         }
@@ -1547,7 +1551,7 @@ class LeadService
                 );
             }
             $locationService = new VisitLocationService();
-           
+
             $locationService->store(
                 auth()->id(),
                 $data['latitude'] ?? null,

@@ -53,7 +53,7 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
-
+    'file_bucket_base_url' => env('FILE_BUCKET_BASE_URL'),
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

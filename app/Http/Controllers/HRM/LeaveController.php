@@ -59,4 +59,24 @@ class LeaveController extends Controller
             throw $e;
         }
     }
+
+    public function approve(Request $request)
+    {
+        try {
+            $data = $request->validate([
+                'id' => 'required|exists:usr_leaves,id',
+                'status' => 'required|in:pending,approved,rejected',
+            ]);
+
+            $leave = $this->leaveServices->approve($data);
+
+            return $this->successResponse(
+                $leave,
+                'Leave status updated successfully',
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
 }

@@ -50,6 +50,7 @@ class LeaveServices
 
             $orders = $query->skip(($page - 1) * $limit)
                 ->take($limit)
+                ->orderBy('usr_leaves.id', 'desc')
                 ->get();
 
             return [
@@ -67,6 +68,7 @@ class LeaveServices
             throw $th;
         }
     }
+
     public function listApp($request)
     {
         try {
@@ -123,7 +125,6 @@ class LeaveServices
         }
     }
 
-
     public function create($data)
     {
         try {
@@ -144,6 +145,22 @@ class LeaveServices
                 "data" => $leave,
                 "message" => "Leave created successfully",
             ];
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function approve($data)
+    {
+        try {
+
+            $leave = Leave::findOrFail($data['id']);
+
+            $leave->status = $data['status'];
+
+            $leave->save();
+
+            return $leave;
         } catch (\Exception $e) {
             throw $e;
         }
