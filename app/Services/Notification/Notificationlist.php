@@ -31,15 +31,16 @@ class Notificationlist
     // ─────────────────────────────────────────
     private function getBirthdays(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
     {
-
         $dateFrom = Carbon::today()->toDateString();
-        $dateTo = Carbon::now()->endOfMonth()->toDateString();
+        $dateTo   = Carbon::now()->endOfMonth()->toDateString();
 
         $from = Carbon::parse($dateFrom);
-        $to = Carbon::parse($dateTo);
+        $to   = Carbon::parse($dateTo);
+
         // Collect all MM-DD values in the date range
         $monthDays = [];
-        $cursor    = $from->copy();
+        $cursor = $from->copy();
+
         while ($cursor->lte($to)) {
             $monthDays[] = $cursor->format('m-d');
             $cursor->addDay();
@@ -52,32 +53,45 @@ class Notificationlist
         $placeholders = implode(',', array_fill(0, count($monthDays), '?'));
 
         $query = DB::table('companies')
-            ->whereNotNull('dob')
-            ->whereRaw("DATE_FORMAT(dob, '%m-%d') IN ($placeholders)", $monthDays)
-            ->orderByRaw("DATE_FORMAT(dob, '%m-%d') ASC")
+            ->join('usr_assigned_company as uac', 'uac.cmp_id', '=', 'companies.id')
+            ->where('uac.usr_id', $userId)
+            ->whereNotNull('companies.dob')
+            ->whereRaw(
+                "DATE_FORMAT(companies.dob, '%m-%d') IN ($placeholders)",
+                $monthDays
+            )
+            ->orderByRaw("DATE_FORMAT(companies.dob, '%m-%d') ASC")
             ->select([
-                'id',
-                'owner_name as name',
-                'phone',
-                'address',
-                DB::raw("DATE_FORMAT(dob, '%d-%m-%Y') as birthday"),
-                DB::raw("CONCAT(YEAR(NOW()), '-', DATE_FORMAT(dob, '%m-%d')) as next_birthday"),
-                DB::raw("DATE_FORMAT(dob, '%m-%d') as birth_md"),
+                'companies.id',
+                'companies.owner_name as name',
+                'companies.phone',
+                'companies.address',
+                DB::raw("DATE_FORMAT(companies.dob, '%d-%m-%Y') as birthday"),
+                DB::raw("CONCAT(YEAR(NOW()), '-', DATE_FORMAT(companies.dob, '%m-%d')) as next_birthday"),
+                DB::raw("DATE_FORMAT(companies.dob, '%m-%d') as birth_md"),
             ]);
 
-        $total   = $query->count();
-        $items   = $query->forPage($page, $perPage)->get()->map(function ($contact) {
-            $birthdayThisYear = Carbon::createFromFormat('m-d', $contact->birth_md)->setYear(now()->year);
-            $daysUntil        = (int) now()->startOfDay()->diffInDays($birthdayThisYear, false);
+        $total = $query->count();
+
+        $items = $query->forPage($page, $perPage)->get()->map(function ($contact) {
+
+            $birthdayThisYear = Carbon::createFromFormat(
+                'm-d',
+                $contact->birth_md
+            )->setYear(now()->year);
+
+            $daysUntil = (int) now()
+                ->startOfDay()
+                ->diffInDays($birthdayThisYear, false);
 
             return [
-                'id'          => $contact->id,
-                'name'        => $contact->name,
-                'phone'       => $contact->phone,
-                'address'     => $contact->address,
-                'birthday'    => $contact->birthday,
-                'days_until'  => $daysUntil >= 0 ? $daysUntil : null,
-                'is_today'    => $daysUntil === 0,
+                'id'         => $contact->id,
+                'name'       => $contact->name,
+                'phone'      => $contact->phone,
+                'address'    => $contact->address,
+                'birthday'   => $contact->birthday,
+                'days_until' => $daysUntil >= 0 ? $daysUntil : null,
+                'is_today'   => $daysUntil === 0,
             ];
         });
 
@@ -189,17 +203,17 @@ class Notificationlist
     {
         // Step 1: Fetch from notifications table
         $query = Notification::with('type')
-    ->where('usr_id', $userId)
-    ->where(function ($q) {
-        $q->where('notifiable_type', 'announcement')
-          ->orWhere('notifiable_type', 'announcements');
-    })
-    ->whereHas('type', function ($q) {
-        $q->where('type', 'announcement.created');
-    })
-    ->whereDate('created_at', '>=', $dateFrom)
-    ->whereDate('created_at', '<=', $dateTo)
-    ->orderBy('created_at', 'desc');
+            ->where('usr_id', $userId)
+            ->where(function ($q) {
+                $q->where('notifiable_type', 'announcement')
+                    ->orWhere('notifiable_type', 'announcements');
+            })
+            ->whereHas('type', function ($q) {
+                $q->where('type', 'announcement.created');
+            })
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
 
         $total   = $query->count();
         $items   = $query->forPage($page, $perPage)->get();

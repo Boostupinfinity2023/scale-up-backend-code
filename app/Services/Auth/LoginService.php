@@ -112,7 +112,7 @@ class LoginService
         }
 
         $userData = $userData->first();
-   
+
         if ($userData->role_id !== 1 && $userData->role_id !== 2) {
             throw new Exception(
                 'Access restricted: Only authorized Sales Agents can access this application.',
@@ -120,7 +120,7 @@ class LoginService
             );
         }
         // Check wrong password attempts
-        $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
+        // $this->checkPasswordAttempts($userData->attempted_wrong_passwords ?? 0);
         if (!$this->verifyPassword($userData->password, $userData->id, $userData->user_name)) {
             throw new Exception('Password does not match.', 403);
         }
