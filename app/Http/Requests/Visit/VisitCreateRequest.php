@@ -32,6 +32,7 @@ class VisitCreateRequest extends FormRequest
             "user_id" => "required|integer",
             'visit_type' => 'required|string|in:visit,Re-Visit',
             'reference_type' => 'required|string|in:Dealer,Architect,Mason,lead',
+            'visit_mode' => 'nullable|string|in:online,visit',
             'reference_id' => 'required|integer',
             'location' => 'required|string',
             'assign_dealer' => [

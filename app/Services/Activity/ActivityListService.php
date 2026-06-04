@@ -88,11 +88,54 @@ class ActivityListService
             ->limit($limit)
             ->get();
 
+
+        $meetingIds = $activities
+            ->where('activity_type', 'meeting')
+            ->pluck('id')
+            ->toArray();
+
+        $dealersGrouped = [];
+        if (!empty($meetingIds)) {
+            $dealers = DB::table('activity_dealers as ad')
+                ->leftJoin('companies as du', 'ad.dealer_id', '=', 'du.id')
+                ->select(
+                    'ad.activity_id',
+                    'ad.dealer_id',
+                    'ad.created_at',
+                    'du.owner_name as dealer_name',
+                )
+                ->whereIn('ad.activity_id', $meetingIds)
+                ->get();
+
+            // Group by activity_id
+            foreach ($dealers as $dealer) {
+                $dealersGrouped[$dealer->activity_id][] = $dealer;
+            }
+        }
+
         /* ================= FORMAT DATA ================= */
-        $activities = $activities->map(function ($item) {
+        $activities = $activities->map(function ($item) use ($dealersGrouped) {
+
+            $dealersPreview = null;
+            if ($item->activity_type === 'meeting') {
+                $allDealers      = $dealersGrouped[$item->id] ?? [];
+                $totalDealers    = count($allDealers);
+                $visibleDealers  = array_slice($allDealers, 0, 10);
+
+                $dealersPreview = [
+                    'total'    => $totalDealers,
+                    'more'     => max(0, $totalDealers - 10),  // count for "+N more"
+                    'dealers'  => array_map(fn($d) => [
+                        'dealer_id'     => $d->dealer_id,
+                        'dealer_name'   => $d->dealer_name,
+                        'created_at'    => $d->created_at,
+                    ], $visibleDealers),
+                ];
+            }
+
+
 
             switch ($item->activity_type) {
-
                 case 'meeting':
                     return [
                         'id' => $item->id,
@@ -101,6 +144,7 @@ class ActivityListService
                         'date' => $item->meeting_date,
                         'billing_amount' => $item->billing_amount,
                         'attendees' => $item->attendees,
+                        'dealers'        => $dealersPreview,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];

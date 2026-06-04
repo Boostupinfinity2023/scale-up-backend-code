@@ -29,18 +29,10 @@ class ActivityListController extends Controller
                 $result['meta']
             );
         } catch (\Exception $e) {
-            Log::error('Activity fetch failed', [
-            'message' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString(),
-            'requestdATA' => $request->all(),
-        ]);
-
-        return response()->json([
-            'success' => false,
-            'message' => 'Something went wrong while fetching activities',
-        ], 500);
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
         }
     }
     public function indexApp(Request $request)
@@ -54,18 +46,10 @@ class ActivityListController extends Controller
                 $result['meta']
             );
         } catch (\Exception $e) {
-            Log::error('Activity fetch failed', [
-            'message' => $e->getMessage(),
-            'file' => $e->getFile(),
-            'line' => $e->getLine(),
-            'trace' => $e->getTraceAsString(),
-            'requestdATA' => $request->all(),
-        ]);
-
-        return response()->json([
-            'success' => false,
-            'message' => 'Something went wrong while fetching activities',
-        ], 500);
+            return response()->json([
+                'success' => false,
+                'message' => 'Something went wrong while fetching activities',
+            ], 500);
         }
     }
 }

@@ -149,89 +149,127 @@ class AttendanceService
         ];
     }
 
-
     public function AttendanceList()
     {
         try {
-
-            $view = request()->get("view");
-            $class = new \App\Repositories\KPI\kpi();
-
+            $view    = request()->get("view");
+            $class   = new \App\Repositories\KPI\kpi();
             $filters = request()->post("filter");
-            $cleanFilters = array_filter(
-                [
-                    "users.id" => $filters["user_id"] ?? null,
-                    "attendance_sheet.work_mode" => $filters["work_mode"] ?? null,
-                    "users.user_name" => !empty($filters["name"])
-                        ? ["like" => $filters["name"]]
-                        : null,
-                    "users.email" => !empty($filters["email"])
-                        ? ["like" => $filters["email"]]
-                        : null,
-                    "attendance_sheet.clockIn" =>
-                    !empty($filters["dateRange"]["from"]) &&
-                        !empty($filters["dateRange"]["to"])
-                        ? [
-                            "between" => [
-                                $filters["dateRange"]["from"] . " 00:00:00",
-                                $filters["dateRange"]["to"] . " 23:59:59",
-                            ],
-                        ]
-                        : null,
-                ],
-                function ($value) {
-                    if ($value === null || $value === "") {
-                        return false;
-                    }
-                    if (
-                        is_array($value) &&
-                        isset($value["like"]) &&
-                        empty($value["like"])
-                    ) {
-                        return false;
-                    }
-                    return true;
-                }
-            );
+
+            $limit       = (int) (request()->get("limit", 10));
+            $activePage  = (int) (request()->get("page",  1));
+            $offset      = ($activePage - 1) * $limit;
+
+            $dateFrom = $filters["dateRange"]["from"] ?? now()->toDateString();
+            $dateTo   = $filters["dateRange"]["to"]   ?? now()->toDateString();
+
             if ($view === 'onlykpi') {
                 return [
-                    'status' => 'success',
-                    'message' => 'attendance record kpi fetch successfully.',
-                    'data' => [],
-                    'meta' => [],
-                    'kpi' => $class->Attendance()
+                    'status'  => 'success',
+                    'message' => 'Attendance KPI fetched successfully.',
+                    'data'    => [],
+                    'meta'    => [],
+                    'kpi'     => $class->Attendance()
                 ];
             }
-            $lead_table = (new \App\Services\Global_Service\table())->getTableData([
-                'table' => 'attendance_sheet',
-                'select' => ["attendance_sheet.*", "users.user_name", "users.email"],
-                'joins' => [
-                    [
-                        'type' => 'left',
-                        'table' => 'users',
-                        'on' => ['attendance_sheet.usr_id', '=', 'users.id']
-                    ]
-                ],
-                "filters" => $cleanFilters,
-                'custom_query' => function ($query) {
-                    return UserHierarchy::applyUserScope(
-                        $query,
-                        'users'
-                    );
-                }
 
-            ]);
+            $presentRows = DB::table('attendance_sheet')
+                ->leftJoin('users', 'attendance_sheet.usr_id', '=', 'users.id')
+                ->select('attendance_sheet.*', 'users.user_name', 'users.email')
+                ->whereBetween('attendance_sheet.clockIn', [
+                    $dateFrom . ' 00:00:00',
+                    $dateTo   . ' 23:59:59',
+                ])
+                ->when(!empty($filters["user_id"]),  fn($q) => $q->where('users.id',                   $filters["user_id"]))
+                ->when(!empty($filters["work_mode"]), fn($q) => $q->where('attendance_sheet.work_mode', $filters["work_mode"]))
+                ->when(!empty($filters["name"]),      fn($q) => $q->where('users.user_name', 'like', '%' . $filters["name"]  . '%'))
+                ->when(!empty($filters["email"]),     fn($q) => $q->where('users.email',     'like', '%' . $filters["email"] . '%'))
+                ->when(true, fn($q) => UserHierarchy::applyUserScope($q, 'users'))
+                ->get()
+                ->map(fn($row) => (array) $row + ['attendance_status' => 'present'])
+                ->toArray();
+
+
+            $presentLookup = [];
+            foreach ($presentRows as $row) {
+                $date = \Carbon\Carbon::parse($row['clockIn'])->toDateString();
+                $presentLookup[$row['usr_id'] . '_' . $date] = true;
+            }
+
+            $absentRows = [];
+            if (empty($filters["work_mode"])) {
+
+                $users = \App\Models\User::where('status', 'active')
+                    ->when(!empty($filters["user_id"]), fn($q) => $q->where('id',        $filters["user_id"]))
+                    ->when(!empty($filters["name"]),    fn($q) => $q->where('user_name', 'like', '%' . $filters["name"]  . '%'))
+                    ->when(!empty($filters["email"]),   fn($q) => $q->where('email',     'like', '%' . $filters["email"] . '%'))
+                    ->get(['id', 'user_name', 'email']);
+
+                $cursor = \Carbon\Carbon::parse($dateFrom);
+                $end    = \Carbon\Carbon::parse($dateTo);
+
+                while ($cursor->lte($end)) {
+                    $date = $cursor->toDateString();
+                    foreach ($users as $user) {
+                        if (!isset($presentLookup[$user->id . '_' . $date])) {
+                            $absentRows[] = [
+                                'id'                 => null,
+                                'usr_id'             => $user->id,
+                                'work_mode'          => null,
+                                'clockIn'            => null,
+                                'clockIn_latitude'   => null,
+                                'clockIn_longitude'  => null,
+                                'clockIn_address'    => null,
+                                'clockOut'           => null,
+                                'clockOut_latitude'  => null,
+                                'clockOut_longitude' => null,
+                                'clockOut_address'   => null,
+                                'created_at'         => null,
+                                'updated_at'         => null,
+                                'user_name'          => $user->user_name,
+                                'email'              => $user->email,
+                                'date'               => $date,
+                                'attendance_status'  => 'absent',
+                            ];
+                        }
+                    }
+                    $cursor->addDay();
+                }
+            }
+
+            $merged = array_merge($presentRows, $absentRows);
+            usort(
+                $merged,
+                fn($a, $b) =>
+                strcmp(
+                    $b['clockIn'] ?? $b['date'] ?? '0000-00-00',
+                    $a['clockIn'] ?? $a['date'] ?? '0000-00-00'
+                )
+            );
+
+            // ── 5. Paginate ───────────────────────────────────────────────────────
+            $total       = count($merged);
+            $pages       = (int) ceil($total / $limit);
+            $pagedData   = array_slice($merged, $offset, $limit);
+
             return [
-                'status' => 'success',
-                'message' => 'attendance record fetch successfully.',
-                'data' => $lead_table['data'] ?? [],
-                'meta' => $lead_table['meta'] ?? [],
-                'kpi' => $class->Attendance()
+                'status'  => 'success',
+                'message' => 'Attendance records fetched successfully.',
+                'data'    => $pagedData,
+                'meta'    => [
+                    'total'       => $total,
+                    'active_page' => $activePage,
+                    'limit'       => $limit,
+                    'pages'       => $pages,
+                ],
+                'kpi'     => $class->Attendance(),
             ];
         } catch (Exception $e) {
             throw $e;
         }
     }
+
+
     public function AppAttendanceList()
     {
         try {
