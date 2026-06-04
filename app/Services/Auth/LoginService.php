@@ -113,7 +113,7 @@ class LoginService
 
         $userData = $userData->first();
 
-        if ($userData->role_id !== 1 && $userData->role_id !== 2) {
+        if ($userData->role_id !== 1 && $userData->role_id !== 2 && $userData->role_id !== 3) {
             throw new Exception(
                 'Access restricted: Only authorized Sales Agents can access this application.',
                 403
