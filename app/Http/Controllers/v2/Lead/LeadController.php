@@ -121,7 +121,7 @@ class LeadController extends Controller
     public function update($leadId = null, LeadRequest $request)
     {
         try {
-            $result = $this->leadService->update($leadId, $request->validated());
+            $result = $this->leadService->updateByAgent($leadId, $request->validated());
             return $this->successResponse(
                 $result['data'] ?? [],
                 $result['message'] ?? 'No data found',

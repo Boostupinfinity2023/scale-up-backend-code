@@ -11,6 +11,7 @@ use App\Services\Lead\LeadImageServices;
 use App\Services\Lead\LeadLogService;
 use App\Traits\UserHierarchy;
 use App\Services\Location\VisitLocationService;
+use App\Models\Leads\LeadComment;
 
 class LeadService
 {
@@ -1020,7 +1021,7 @@ class LeadService
                     DB::raw('(
             SELECT COUNT(*)
             FROM visit_schedules v2
-            WHERE v2.reference_type = "lead"
+            WHERE v2.reference_type = "lead"    
             AND v2.reference_id = ' . $leadId . '
             AND v2.created_at <= v1.created_at
         ) as visit_number')
@@ -1362,28 +1363,61 @@ class LeadService
         }
 
         /* ================= IMAGES ================= */
+        // $responseData->lead_images = DB::table('lead_images')
+        //     ->leftJoin('users', 'lead_images.uploaded_by', '=', 'users.id')
+        //     ->where('lead_id', $leadId)
+        //     ->select('lead_images.*', 'users.user_name as uploaded_by_name')
+        //     ->get();
         $responseData->lead_images = DB::table('lead_images')
             ->leftJoin('users', 'lead_images.uploaded_by', '=', 'users.id')
             ->where('lead_id', $leadId)
-            ->select('lead_images.*', 'users.user_name as uploaded_by_name')
-            ->get();
+            ->select(
+                'lead_images.*',
+                'users.user_name as uploaded_by_name'
+            )
+            ->get()
+            ->map(function ($image) {
 
-        /* ================= VISITS ================= */
+                $image->image_url = url('image/' . $image->image_path);
+
+                return $image;
+
+            });
+
         $visits = DB::table('visit_schedules')
             ->where('reference_type', 'lead')
             ->where('reference_id', $leadId)
-            ->orderBy('id', 'desc') // optional (latest first)
+            ->orderBy('id', 'desc')
             ->get();
 
-        /* ================= REQUIREMENTS PER VISIT ================= */
-        $responseData->visits = $visits->map(function ($visit) {
 
-            $visit->requirements = DB::table('requirement_bucket')
-                ->where('source_type', 'visit')
-                ->where('source_id', $visit->id) //  correct mapping
-                ->get();
+
+        /* ================= REQUIREMENTS ================= */
+
+        $requirement = DB::table('requirement_bucket')
+            ->where('source_type', 'lead')
+            ->where('source_id', $leadId)
+            ->first();
+
+
+
+        $responseData->visits = $visits->map(function ($visit) use ($requirement) {
+
+
+            $visit->immediate_quantity =
+                $requirement->quantity ?? "";
+
+
+            $visit->immediate_unit =
+                $requirement->quantity_type ?? "mt";
+
+
+            $visit->date_of_visit =
+                $visit->followup_date_from;
+
 
             return $visit;
+
         });
 
         /* ================= RESPONSE ================= */
@@ -1577,6 +1611,7 @@ class LeadService
         DB::beginTransaction();
         try {
             $updated = LeadModules::where("id", $leadId)->update($data);
+
             DB::commit();
             return [
                 "status" => "success",
@@ -1590,6 +1625,338 @@ class LeadService
                 "message" => $e->getMessage(),
                 "error" => $e->getMessage(),
             ];
+        }
+    }
+    public function updateByAgent($leadId, array $data = [])
+    {
+        DB::beginTransaction();
+
+        try {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update Lead
+            |--------------------------------------------------------------------------
+            */
+
+            $lead = LeadModules::findOrFail($leadId);
+
+
+            $lead->update([
+
+                'customer_name' => $data['customer_name'] ?? $lead->customer_name,
+                'phone_number' => $data['phone_number'] ?? $lead->phone_number,
+                'email' => $data['email'] ?? $lead->email,
+                'address' => $data['address'] ?? $lead->address,
+
+                'pin_code' => $data['pin_code'] ?? $lead->pin_code,
+                'state' => $data['state'] ?? $lead->state,
+                'district' => $data['district'] ?? $lead->district,
+                'taluka' => $data['taluka'] ?? $lead->taluka,
+
+                'interaction_type' =>
+                    $data['interaction_type'] ?? $lead->interaction_type,
+
+                'stage_of_construction' =>
+                    $data['stage_of_construction'] ?? $lead->stage_of_construction,
+
+                'lead_status' =>
+                    $data['lead_status'] ?? $lead->lead_status,
+
+                'client_interest' =>
+                    $data['client_interest'] ?? $lead->client_interest,
+
+                'lead_source_type' =>
+                    $data['lead_source_type'] ?? $lead->lead_source_type,
+
+                'lead_source_id' =>
+                    $data['lead_source_id'] ?? $lead->lead_source_id,
+
+                'assign_dealer' =>
+                    $data['assign_dealer'] ?? $lead->assign_dealer,
+
+                'deal_quantity' =>
+                    $data['deal_quantity'] ?? $lead->deal_quantity,
+
+                'deal_unit' =>
+                    $data['deal_unit'] ?? $lead->deal_unit,
+
+                'expected_purchase_date' =>
+                    $data['expected_purchase_date'] ?? $lead->expected_purchase_date,
+
+                'consumer_finance' =>
+                    $data['consumer_finance'] ?? $lead->consumer_finance,
+
+            ]);
+
+
+            $visit = DB::table('visit_schedules')
+                ->where('reference_type', 'lead')
+                ->where('reference_id', $leadId)
+                ->latest('id')
+                ->first();
+
+
+
+            if ($visit) {
+
+                DB::table('visit_schedules')
+                    ->where('id', $visit->id)
+                    ->update([
+
+                        'location' =>
+                            $data['address'] ?? $visit->location,
+
+
+                        'followup_date_from' =>
+                            $data['date_of_visit']
+                            ?? $visit->followup_date_from,
+
+
+                        'followup_date_to' =>
+                            $data['date_of_visit']
+                            ?? $visit->followup_date_to,
+
+
+                        'updated_at' => now()
+
+                    ]);
+
+            }
+
+
+            $requirement = DB::table('requirement_bucket')
+                ->where('source_type', 'lead')
+                ->where('source_id', $leadId)
+                ->first();
+
+
+
+            if ($requirement) {
+
+                DB::table('requirement_bucket')
+                    ->where('id', $requirement->id)
+                    ->update([
+
+                        'quantity' =>
+                            $data['immediate_quantity']
+                            ?? $requirement->quantity,
+
+
+                        'quantity_type' =>
+                            $data['immediate_unit']
+                            ?? $requirement->quantity_type,
+
+
+                        'updated_at' => now()
+
+                    ]);
+
+            } else {
+
+
+                DB::table('requirement_bucket')
+                    ->insert([
+
+                        'requirement' => 'TATA Tiscon 550SD',
+
+                        'quantity' => $data['immediate_quantity'] ?? 0,
+
+                        'quantity_type' => $data['immediate_unit'] ?? 'mt',
+
+                        'source_type' => 'lead',
+
+                        'source_id' => $leadId,
+
+                        'created_at' => now(),
+
+                        'updated_at' => now()
+
+                    ]);
+
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Images
+            |--------------------------------------------------------------------------
+            */
+
+            /*
+           |--------------------------------------------------------------------------
+           | Sync Images
+           |--------------------------------------------------------------------------
+           */
+
+            if (isset($data['image']) && is_array($data['image'])) {
+
+
+                // Images coming from frontend
+                $currentImages = $data['image'];
+
+
+
+                // Images currently stored in DB
+                $oldImages = DB::table('lead_images')
+                    ->where('lead_id', $leadId)
+                    ->pluck('image_path')
+                    ->toArray();
+
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Delete removed images
+                |--------------------------------------------------------------------------
+                */
+
+                $imagesToDelete = array_diff(
+                    $oldImages,
+                    $currentImages
+                );
+
+
+
+                foreach ($imagesToDelete as $image) {
+
+
+                    DB::table('lead_images')
+                        ->where('lead_id', $leadId)
+                        ->where('image_path', $image)
+                        ->delete();
+
+
+
+                    // optional remove physical file
+
+                    $path = public_path('image/' . $image);
+
+
+                    if (file_exists($path)) {
+                        unlink($path);
+                    }
+
+                }
+
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Add new images
+                |--------------------------------------------------------------------------
+                */
+
+                $imageService = new LeadImageServices();
+
+
+                $imageService->processExistingLeadImages(
+                    $leadId,
+                    $currentImages
+                );
+
+            }
+
+
+            /*
+          |--------------------------------------------------------------------------
+          | Update Remarks
+          |--------------------------------------------------------------------------
+          */
+
+            if (!empty($data['remarks'])) {
+
+
+                $comment = LeadComment::where('source_type', 'lead')
+                    ->where('source_id', $leadId)
+                    ->whereNull('parent_id')
+                    ->latest('id')
+                    ->first();
+
+
+                if ($comment) {
+
+                    $comment->update([
+                        'comment' => $data['remarks'],
+                        'added_by' => auth()->id(),
+                    ]);
+
+
+                } else {
+
+
+                    LeadComment::create([
+
+                        'source_type' => 'lead',
+
+                        'source_id' => $leadId,
+
+                        'parent_id' => null,
+
+                        'comment' => $data['remarks'],
+
+                        'added_by' => auth()->id(),
+
+                    ]);
+
+                }
+
+            }
+
+            if (isset($data['latitude']) || isset($data['longitude'])) {
+
+
+                $locationService = new VisitLocationService();
+
+
+                $locationService->store(
+
+                    auth()->id(),
+
+                    $data['latitude'] ?? null,
+
+                    $data['longitude'] ?? null,
+
+                    $leadId,
+
+                    'lead'
+
+                );
+
+            }
+
+
+
+            DB::commit();
+
+
+            return [
+
+                "status" => "success",
+
+                "message" => "Lead updated successfully.",
+
+                "data" => $lead
+
+            ];
+
+
+        } catch (\Exception $e) {
+
+
+            DB::rollBack();
+
+
+            return [
+
+                "status" => "error",
+
+                "message" => $e->getMessage(),
+
+                "error" => $e->getMessage()
+
+            ];
+
         }
     }
 
