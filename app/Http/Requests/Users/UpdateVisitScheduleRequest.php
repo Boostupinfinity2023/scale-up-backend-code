@@ -9,9 +9,9 @@ use App\Traits\ApiResponse;
 
 class UpdateVisitScheduleRequest extends FormRequest
 {
-    
+
     use ApiResponse;
-    
+
     public function authorize(): bool
     {
         return true;
@@ -23,6 +23,7 @@ class UpdateVisitScheduleRequest extends FormRequest
             'purpose' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
             'followup_date_from' => 'nullable|date',
+            'visit_mode' => 'sometimes|in:online,visit',
             'followup_date_to' => 'nullable|date|after_or_equal:followup_date_from',
             'time' => 'nullable|string',
             'priority' => 'nullable|string',
@@ -37,13 +38,13 @@ class UpdateVisitScheduleRequest extends FormRequest
             'time.date_format' => 'Time must be in HH:MM format',
         ];
     }
-    
-    
+
+
     protected function failedValidation(Validator $validator)
     {
         throw new HttpResponseException(
             $this->validationErrorResponse($validator->errors())
         );
     }
-    
+
 }

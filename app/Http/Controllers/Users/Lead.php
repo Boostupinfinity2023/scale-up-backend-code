@@ -22,6 +22,32 @@ class Lead extends Controller
         $this->service = $service;
     }
 
+    public function update_shifting_schedule_app(UpdateVisitScheduleRequest $request, int $id)
+    {
+        try {
+            $visit = $this->service->update(
+                $id,
+                $request->only([
+                    'purpose',
+                    'visit_mode',
+                    'location',
+                    'followup_date_from',
+                    'followup_date_to',
+                    'time',
+                    'priority',
+                    'user_id',
+                ])
+            );
+
+            return $this->successResponse(
+                $visit['data'],
+                $visit['message'] ?? "request successfully execute.",
+                201
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
     public function update_shifting_schedule(UpdateVisitScheduleRequest $request, int $id)
     {
         try {

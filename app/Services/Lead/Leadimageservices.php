@@ -32,35 +32,35 @@ class LeadImageServices
             mkdir($privateFolder, 0777, true);
         }
 
-        $baseName  = pathinfo($file_name, PATHINFO_FILENAME);
+        $baseName = pathinfo($file_name, PATHINFO_FILENAME);
         $extension = pathinfo($file_name, PATHINFO_EXTENSION);
 
         $newFileName = time() . "_" . $file_name;
-        $finalPath   = $privateFolder . $newFileName;
+        $finalPath = $privateFolder . $newFileName;
 
         $counter = 1;
 
         while (file_exists($finalPath)) {
             $newFileName = $baseName . "_" . $counter . "." . $extension;
-            $finalPath   = $privateFolder . $newFileName;
+            $finalPath = $privateFolder . $newFileName;
             $counter++;
         }
 
         copy($tmpPath, $finalPath);
 
-        $mimeType      = mime_content_type($finalPath);
+        $mimeType = mime_content_type($finalPath);
         $fileSizeBytes = filesize($finalPath);
-        $fileSizeKB    = round($fileSizeBytes / 1024, 2);
+        $fileSizeKB = round($fileSizeBytes / 1024, 2);
 
         return [
-            "status"        => true,
-            "file_name"     => $newFileName,
+            "status" => true,
+            "file_name" => $newFileName,
             "original_name" => $file_name,
-            "mime_type"     => $mimeType,
-            "size_kb"       => $fileSizeKB,
-            "size"          => $fileSizeBytes,
-            "tmp_path"      => $tmpPath,
-            "final_path"    => $finalPath,
+            "mime_type" => $mimeType,
+            "size_kb" => $fileSizeKB,
+            "size" => $fileSizeBytes,
+            "tmp_path" => $tmpPath,
+            "final_path" => $finalPath,
             "ready_for_cleanup" => true
         ];
     }
@@ -74,19 +74,19 @@ class LeadImageServices
         try {
 
             $image = LeadImageModules::create([
-                'lead_id'     => $lead_id,
-                'image_path'  => 'leads/' . $document_name,
-                'size'        => $meta['size'] ?? null,
-                'type'        => $meta['type'] ?? null,
+                'lead_id' => $lead_id,
+                'image_path' => 'leads/' . $document_name,
+                'size' => $meta['size'] ?? null,
+                'type' => $meta['type'] ?? null,
                 'uploaded_by' => auth()->id() ?? null,
             ]);
 
             return [
-                "status"   => true,
+                "status" => true,
                 "image_id" => $image->id,
-                "file"     => $image->image_path,
-                "size"     => $image->size,
-                "type"     => $image->type
+                "file" => $image->image_path,
+                "size" => $image->size,
+                "type" => $image->type
             ];
         } catch (\Exception $e) {
             throw $e;
@@ -129,6 +129,81 @@ class LeadImageServices
             return $savedImages;
         } catch (\Exception $e) {
             throw $e;
+        }
+    }
+
+    public function processExistingLeadImages($lead_id, $images = [])
+    {
+        try {
+
+            $savedImages = [];
+
+            if (!$images || !is_array($images)) {
+                return $savedImages;
+            }
+
+
+            foreach ($images as $file) {
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Already saved image
+                |--------------------------------------------------------------------------
+                */
+
+                $exists = LeadImageModules::where('lead_id', $lead_id)
+                    ->where('image_path', $file)
+                    ->exists();
+
+
+                if ($exists) {
+                    continue;
+                }
+
+
+
+                /*
+                |--------------------------------------------------------------------------
+                | Move tmp image
+                |--------------------------------------------------------------------------
+                */
+
+                $move = $this->tmp_to_moveBucket($file);
+
+
+                if (!$move['status']) {
+                    continue;
+                }
+
+
+
+                $store = $this->store(
+
+                    $lead_id,
+
+                    $move['file_name'],
+
+                    [
+                        'size' => $move['size'],
+                        'type' => $move['mime_type']
+                    ]
+
+                );
+
+
+                $savedImages[] = $store;
+
+            }
+
+
+            return $savedImages;
+
+
+        } catch (\Exception $e) {
+
+            throw $e;
+
         }
     }
 }

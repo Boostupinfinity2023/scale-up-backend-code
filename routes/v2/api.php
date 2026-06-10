@@ -81,7 +81,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
     Route::get('/visits/contact/{type}', [Lead::class, 'contact_type']);
     Route::get('/visitstatus', [Lead::class, 'visitstatus']);
 
-    Route::put('/visits/update/{id}', [\App\Http\Controllers\Users\Lead::class, 'update_shifting_schedule']);
+    Route::put('/visits/update/{id}', [\App\Http\Controllers\Users\Lead::class, 'update_shifting_schedule_app']);
 
     Route::post('/requirement/add', [Requirement::class, 'add_requirement']);
 
