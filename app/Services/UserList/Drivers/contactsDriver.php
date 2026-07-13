@@ -13,7 +13,7 @@ class contactsDriver implements UserDriverInterface
     {
         $row = DB::table('companies')
             ->where('id', $id)
-            ->first(['id', 'owner_name', 'address', 'company_type']);
+            ->first(['id', 'owner_name', 'address', 'company_type','cmp_id']);
 
         if (!$row) return null;
 
@@ -22,6 +22,7 @@ class contactsDriver implements UserDriverInterface
             'name'        => $row->owner_name,
             'type'        => $row->company_type,
             'address'     => $row->address,
+            'cmp_id'     => $row->cmp_id,
             'profile_url' => null,
             'children'    => [],
         ];
@@ -34,12 +35,13 @@ class contactsDriver implements UserDriverInterface
             ->orderBy('owner_name')
             ->offset(($page - 1) * $limit)
             ->limit($limit)
-            ->get(['id', 'owner_name', 'address', 'company_type'])
+            ->get(['id', 'owner_name', 'address', 'company_type','cmp_id'])
             ->map(fn($row) => [
                 'id'          => $row->id,
                 'name'        => $row->owner_name,
                 'type'        => $row->company_type,
                 'address'     => $row->address,
+                'cmp_id'     => $row->cmp_id,
                 'profile_url' => null,
                 'children'    => [],
             ])
