@@ -19,10 +19,11 @@ class Attendance_Request extends FormRequest
     public function rules()
     {
         return [
-            "action_id"    => "sometimes|integer",
+            "action_id" => "sometimes|integer",
             'work_mode' => 'sometimes|string|in:home,away',
-            "latitude"  => "required|string|between:-90,90",
+            "latitude" => "required|string|between:-90,90",
             "longitude" => "required|string|between:-180,180",
+            "clock_out" => "sometimes|date",
         ];
 
     }
