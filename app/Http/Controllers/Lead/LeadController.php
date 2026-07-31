@@ -69,34 +69,34 @@ class LeadController extends Controller
 
 
 
-public function create(LeadCreateRequest $request)
-{
-    try {
-        $result = $this->leadService->create($request->validated());
+    public function create(LeadCreateRequest $request)
+    {
+        try {
+            $result = $this->leadService->create($request->validated());
 
-        return $this->successResponse(
-            $result['data'] ?? [],
-            $result['message'] ?? 'No data found',
-            200
-        );
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'No data found',
+                200
+            );
 
-    } catch (ValidationException $e) {
+        } catch (ValidationException $e) {
 
-        // ✅ THIS IS WHAT YOU NEED
-        return response()->json([
-            'success' => false,
-            'message' => 'Validation failed',
-            'errors' => $e->errors(), //  ALL FIELD ERRORS HERE
-        ], 422);
+            // ✅ THIS IS WHAT YOU NEED
+            return response()->json([
+                'success' => false,
+                'message' => 'Validation failed',
+                'errors' => $e->errors(), //  ALL FIELD ERRORS HERE
+            ], 422);
 
-    } catch (\Exception $e) {
+        } catch (\Exception $e) {
 
-        return response()->json([
-            'success' => false,
-            'message' => $e->getMessage(),
-        ], 500);
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 500);
+        }
     }
-}
     public function update($leadId = null, LeadUpdateRequest $request)
     {
         try {
@@ -120,11 +120,11 @@ public function create(LeadCreateRequest $request)
         try {
 
             if ($leadId == null) {
-                return throw new \Exception('Lead ID is required', 400);
+                throw new \Exception('Lead ID is required', 400);
             }
 
             if (!in_array($request->lead_status, ['open', 'won', 'lost'])) {
-                return throw new \Exception('Status is required', 400);
+                throw new \Exception('Status is required', 400);
             }
 
             $result = $this->leadService->updateStatus($leadId, $request->lead_status);

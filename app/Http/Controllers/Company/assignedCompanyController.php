@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Services\Company\AssignedCompanyService;
 
-class assignedCompanyController extends Controller
+class AssignedCompanyController extends Controller
 {
     use \App\Traits\ApiResponse;
     protected $service;
