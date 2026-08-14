@@ -45,6 +45,8 @@ class StoreActivityRequest extends FormRequest
             'description' => 'nullable|string',
             'cost' => 'nullable|numeric',
             'billing_amount' => 'nullable|numeric',
+            'bill_paid_by' => 'nullable|in:dealer,self',
+            'bill_paid_by_id' => 'nullable|integer|required_if:bill_paid_by,dealer',
             'gifts_used' => 'nullable|string',
             'gift_quantity' => 'nullable|integer',
 

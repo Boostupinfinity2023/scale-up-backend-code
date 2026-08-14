@@ -22,6 +22,8 @@ class Activity extends Model
         'description',
         'cost',
         'billing_amount',
+        'bill_paid_by',
+        'bill_paid_by_id',
         'gifts_used',
         'gift_quantity',
         'image',

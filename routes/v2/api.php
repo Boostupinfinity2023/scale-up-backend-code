@@ -23,6 +23,7 @@ use App\Http\Controllers\Dealer\OrderController;
 use App\Http\Controllers\Workplan\WorkplanController;
 use App\Http\Controllers\Workplan\WorkplanChangeRequestController;
 use App\Http\Controllers\Visit\ListController;
+use App\Http\Controllers\v2\Users\DisableAutoCheckoutController;
 use App\Http\Controllers\Notifications\NotificationFeedController;
 
 Route::prefix('v2')->group(function () {
@@ -90,6 +91,8 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
     Route::get('/users/attendance/status', [User_Attendance::class, 'attendance_status']);
     Route::match(['get', 'post'], '/users/attendance/list', [User_Attendance::class, 'AppAttendanceindex']);
     Route::match(['get', 'post'], '/users/attendance/working_hours', [User_Attendance::class, 'working_hours']);
+    Route::get('/users/attendance/disable-auto-checkout', [DisableAutoCheckoutController::class, 'current']);
+    Route::post('/users/attendance/disable-auto-checkout', [DisableAutoCheckoutController::class, 'store']);
 
 
     Route::post('/expense', [ExpenseController::class, 'index']);

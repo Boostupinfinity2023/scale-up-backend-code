@@ -21,6 +21,8 @@ class LeadModules extends Model
         'taluka',
         'interaction_type',
         'stage_of_construction',
+        'estimated_construction_area',
+        'cement_brand',
         'client_interest',
         'lead_status',
         'deal_quantity',

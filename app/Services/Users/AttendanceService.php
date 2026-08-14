@@ -3,10 +3,13 @@
 namespace App\Services\Users;
 
 use Illuminate\Support\Facades\DB;
+use App\Enums\DisableAutoCheckoutStatus;
 use App\Models\Users\Attendance;
+use App\Models\Users\DisableAutoCheckoutRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Http;
 use App\Traits\UserHierarchy;
+use Carbon\Carbon;
 use Exception;
 
 class AttendanceService
@@ -435,9 +438,53 @@ class AttendanceService
         }
         $data = $query->first();
         if ($data) {
+            $data->setAttribute(
+                'disable_auto_checkout_request',
+                DisableAutoCheckoutRequest::query()
+                    ->where('user_id', $auth_id)
+                    ->whereDate('request_date', Carbon::today())
+                    ->first()
+            );
             return ['data' => $data, 'success' => true];
         } else {
             return ['success' => false, 'message' => "clock out not start"];
         }
+    }
+
+    public function autoCheckoutOpenAttendances(?Carbon $forDate = null): array
+    {
+        $forDate = $forDate ?? Carbon::today();
+        $clockOutAt = $forDate->copy()->setTime(19, 0, 0);
+
+        $records = $this->module::query()
+            ->whereNull('clockOut')
+            ->whereDate('clockIn', $forDate->toDateString())
+            ->whereNotIn('usr_id', function ($query) use ($forDate) {
+                $query->select('user_id')
+                    ->from('disable_auto_checkout_requests')
+                    ->where('status', DisableAutoCheckoutStatus::Approved->value)
+                    ->whereDate('request_date', $forDate->toDateString());
+            })
+            ->get();
+
+        $checkedOut = 0;
+        foreach ($records as $attendance) {
+            $updated = $attendance->update([
+                'clockOut' => $clockOutAt,
+                'clockOut_latitude' => $attendance->clockIn_latitude,
+                'clockOut_longitude' => $attendance->clockIn_longitude,
+                'clockOut_address' => $attendance->clockIn_address,
+            ]);
+
+            if ($updated) {
+                $checkedOut++;
+            }
+        }
+
+        return [
+            'date' => $forDate->toDateString(),
+            'eligible' => $records->count(),
+            'checked_out' => $checkedOut,
+        ];
     }
 }

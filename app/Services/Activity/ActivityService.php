@@ -3,6 +3,7 @@
 namespace App\Services\Activity;
 
 use App\Models\Activity\Activity;
+use App\Models\Expense\ExpenseModules;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use App\Services\Media\moveBucket;
@@ -16,6 +17,10 @@ class ActivityService
         try {
             $data = $request->except(['dealers', 'attendees', 'image']);
             $image = $request->image;
+
+            if (($data['bill_paid_by'] ?? null) !== 'dealer') {
+                $data['bill_paid_by_id'] = null;
+            }
             /* ================= IMAGE ================= */
 
             if (isset($image) && !empty($image)) {
@@ -31,6 +36,19 @@ class ActivityService
                 $data['created_by'] = auth()->id();
             }
             $activity = Activity::create($data);
+
+            if (($data['bill_paid_by'] ?? null) === 'self') {
+                ExpenseModules::create([
+                    'title' => 'Meeting',
+                    'date' => $data['meeting_date'] ?? now()->toDateString(),
+                    'time' => now()->format('H:i'),
+                    'price' => $data['billing_amount'] ?? 0,
+                    'description' => 'Bill payment for meeting',
+                    'status' => 'Recent',
+                    'add_by' => auth()->id(),
+                    'last_modified_by' => auth()->id(),
+                ]);
+            }
 
             /* ================= DEALERS ================= */
             if (!empty($request->dealers)) {

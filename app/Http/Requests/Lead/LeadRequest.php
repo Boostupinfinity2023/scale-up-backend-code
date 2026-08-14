@@ -19,6 +19,21 @@ class LeadRequest extends FormRequest
     }
 
     /**
+     * Normalize optional empty values before validation.
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'estimated_construction_area' => $this->filled('estimated_construction_area')
+                ? $this->input('estimated_construction_area')
+                : null,
+            'cement_brand' => $this->filled('cement_brand')
+                ? $this->input('cement_brand')
+                : null,
+        ]);
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
@@ -40,6 +55,8 @@ class LeadRequest extends FormRequest
             'interaction_type' => 'required|in:Visit,Online',
 
             'stage_of_construction' => 'sometimes|string',
+            'estimated_construction_area' => 'nullable|numeric|min:0',
+            'cement_brand' => 'nullable|string|max:255',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:hot,warm,cold',
             'latitude' => 'nullable|numeric',

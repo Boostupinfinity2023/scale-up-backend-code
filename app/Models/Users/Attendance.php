@@ -1,7 +1,12 @@
 <?php
 
 namespace App\Models\Users;
+
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
 class Attendance extends Model
 {
     protected $table = 'attendance_sheet';
@@ -19,4 +24,14 @@ class Attendance extends Model
     ];
 
     public $timestamps = false;
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'usr_id');
+    }
+
+    public function disableAutoCheckoutRequest(): HasOne
+    {
+        return $this->hasOne(DisableAutoCheckoutRequest::class, 'attendance_id');
+    }
 }

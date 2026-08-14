@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use App\Services\Lead\LeadLogService;
 use App\Services\Visit\VisitNotification;
 use App\Services\Location\VisitLocationService;
+use App\Services\Visit\VisitImageServices;
 
 class Visit_Schedule
 {
@@ -91,6 +92,14 @@ class Visit_Schedule
 
             if (!empty($data['requirement']) && is_array($data['requirement'])) {
                 foreach ($data['requirement'] as $req) {
+                    if (
+                        !isset($req['quantity']) ||
+                        $req['quantity'] === '' ||
+                        $req['quantity'] === null
+                    ) {
+                        continue;
+                    }
+
                     $requirement = Visit_requirement::create([
                         'requirement' => 'TATA Tiscon 550SD',
                         'quantity' => $req['quantity'],
@@ -110,6 +119,12 @@ class Visit_Schedule
                     );
                 }
             }
+
+            if (!empty($data['image']) && is_array($data['image'])) {
+                $imageService = new VisitImageServices();
+                $imageService->processVisitImages($visit->id, $data['image']);
+            }
+
             DB::commit();
 
             return [

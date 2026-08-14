@@ -43,6 +43,8 @@ class LeadCreateRequest extends FormRequest
 
             // Construction Details
             'stage_of_construction' => 'required|string',
+            'estimated_construction_area' => 'nullable|numeric|min:0',
+            'cement_brand' => 'nullable|string|max:255',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:hot,warm,cold',
 
