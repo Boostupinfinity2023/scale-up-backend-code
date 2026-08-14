@@ -1660,6 +1660,16 @@ class LeadService
                 'stage_of_construction' =>
                     $data['stage_of_construction'] ?? $lead->stage_of_construction,
 
+                'estimated_construction_area' =>
+                    array_key_exists('estimated_construction_area', $data)
+                        ? $data['estimated_construction_area']
+                        : $lead->estimated_construction_area,
+
+                'cement_brand' =>
+                    array_key_exists('cement_brand', $data)
+                        ? $data['cement_brand']
+                        : $lead->cement_brand,
+
                 'lead_status' =>
                     $data['lead_status'] ?? $lead->lead_status,
 

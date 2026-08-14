@@ -42,25 +42,14 @@ class LeadVisitRequest extends FormRequest
             'priority' => 'nullable|string',
             'remarks' => 'nullable|string',
 
-            'requirement' => [
-                'nullable',
-                'array',
-                'required_if:reference_type,lead',
-            ],
+            'image' => 'nullable|array',
+            'image.*' => 'string|max:255',
 
-            'requirement.*.quantity' => [
-                'nullable',
-                'string',
-                'max:100',
-                'required_if:reference_type,lead',
-            ],
+            'requirement' => 'nullable|array',
 
-            'requirement.*.quantity_type' => [
-                'nullable',
-                'string',
-                'max:50',
-                'required_if:reference_type,lead',
-            ],
+            'requirement.*.quantity' => 'nullable|string|max:100',
+
+            'requirement.*.quantity_type' => 'nullable|string|max:50',
         ];
     }
 

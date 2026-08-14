@@ -3,8 +3,9 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Models\UserLocation;
-use App\Services\Users\UserService;
+use Carbon\Carbon;
 
 class LocationController extends Controller
 {
@@ -15,6 +16,7 @@ class LocationController extends Controller
         $request->validate([
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
+            'created_at' => 'nullable|date',
         ]);
 
         try {
@@ -22,7 +24,11 @@ class LocationController extends Controller
                 'user_id' => $request->user_id,
                 'latitude' => $request->latitude,
                 'longitude' => $request->longitude,
-                'created_at' => now(),
+                'created_at' => $request->filled('created_at')
+                    ? Carbon::parse($request->input('created_at'))
+                        ->timezone(config('app.timezone'))
+                        ->format('Y-m-d H:i:s')
+                    : now(),
             ]);
 
             return response()->json([
@@ -118,22 +124,81 @@ class LocationController extends Controller
                     ],
                 ], 200);
             }
-           $visitService = app(UserService::class);
 
-            $locations = $locations->map(function ($loc) use ($visitService) {
+            $leadIds = $locations
+                ->filter(fn ($loc) => strtolower((string) $loc->relation_type) === 'lead' && !empty($loc->relation_id))
+                ->pluck('relation_id')
+                ->unique()
+                ->values();
 
-                if (!empty($loc->relation_id)) {
+            $visitIds = $locations
+                ->filter(fn ($loc) => strtolower((string) $loc->relation_type) === 'visit' && !empty($loc->relation_id))
+                ->pluck('relation_id')
+                ->unique()
+                ->values();
 
-                    try {
-                        $visitData = $visitService->visit_location_information($loc->relation_id);
+            $leads = $leadIds->isEmpty()
+                ? collect()
+                : DB::table('leads')
+                    ->whereIn('id', $leadIds)
+                    ->select('id', 'email', 'customer_name')
+                    ->get()
+                    ->keyBy('id');
 
-                        $loc->relation_data = $visitData['data'] ?? null;
+            $visits = $visitIds->isEmpty()
+                ? collect()
+                : DB::table('visit_schedules as vs')
+                    ->whereIn('vs.id', $visitIds)
+                    ->leftJoin('leads as l', function ($join) {
+                        $join->on('l.id', '=', 'vs.reference_id')
+                            ->where('vs.reference_type', '=', 'lead');
+                    })
+                    ->leftJoin('companies as c', function ($join) {
+                        $join->on('c.id', '=', 'vs.reference_id')
+                            ->whereIn('vs.reference_type', ['Dealer', 'Mason', 'Architect']);
+                    })
+                    ->select(
+                        'vs.id',
+                        'vs.reference_type',
+                        'vs.reference_id',
+                        'vs.purpose',
+                        'vs.location',
+                        DB::raw("
+                            CASE
+                                WHEN vs.reference_type = 'lead' THEN l.email
+                                ELSE c.email
+                            END as email
+                        "),
+                        DB::raw("
+                            CASE
+                                WHEN vs.reference_type = 'lead' THEN l.customer_name
+                                ELSE c.owner_name
+                            END as customer_name
+                        ")
+                    )
+                    ->get()
+                    ->keyBy('id');
 
-                    } catch (\Exception $e) {
-                        \Log::error($e);
-                        $loc->relation_data = null;
-                    }
+            $locations = $locations->map(function ($loc) use ($leads, $visits) {
+                $type = strtolower((string) $loc->relation_type);
 
+                if (empty($loc->relation_id)) {
+                    $loc->relation_data = null;
+                    return $loc;
+                }
+
+                if ($type === 'lead') {
+                    $lead = $leads->get($loc->relation_id);
+                    $loc->relation_data = $lead
+                        ? [
+                            'id' => $lead->id,
+                            'email' => $lead->email,
+                            'customer_name' => $lead->customer_name,
+                            'reference_type' => 'lead',
+                        ]
+                        : null;
+                } elseif ($type === 'visit') {
+                    $loc->relation_data = $visits->get($loc->relation_id);
                 } else {
                     $loc->relation_data = null;
                 }
