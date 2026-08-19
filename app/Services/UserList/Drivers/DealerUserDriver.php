@@ -14,6 +14,7 @@ class DealerUserDriver implements UserDriverInterface
         $row = DB::table('companies')
             ->where('id', $id)
             ->where('company_type', $this->type)
+            ->where('status', 'active')
             ->first(['id', 'owner_name']);
 
         if (!$row) return null;
@@ -30,6 +31,7 @@ class DealerUserDriver implements UserDriverInterface
     {
         return DB::table('companies')
             ->where('company_type', $this->type)
+            ->where('status', 'active')
             ->when($search, fn($q) => $q->where('owner_name', 'like', "%{$search}%"))
             ->orderBy('owner_name')
             ->offset(($page - 1) * $limit)

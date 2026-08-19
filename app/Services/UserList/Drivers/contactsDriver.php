@@ -13,6 +13,7 @@ class contactsDriver implements UserDriverInterface
     {
         $row = DB::table('companies')
             ->where('id', $id)
+            ->where('status', 'active')
             ->first(['id', 'owner_name', 'address', 'company_type','cmp_id']);
 
         if (!$row) return null;
@@ -31,6 +32,7 @@ class contactsDriver implements UserDriverInterface
     public function fetch(int $page, int $limit, string $search = ''): array
     {
         return DB::table('companies')
+            ->where('status', 'active')
             ->when($search, fn($q) => $q->where('owner_name', 'like', "%{$search}%"))
             ->orderBy('owner_name')
             ->offset(($page - 1) * $limit)

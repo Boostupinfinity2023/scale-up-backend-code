@@ -18,7 +18,8 @@ class EmployeeUserDriver implements UserDriverInterface
     public function findById(int|string $id): ?array
     {
         $query = DB::table('users')
-            ->where('id', $id);
+            ->where('id', $id)
+            ->where('status', 'active');
 
         // Apply type-based filter
         $this->applyTypeCondition($query);

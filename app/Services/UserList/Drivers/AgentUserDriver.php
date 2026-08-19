@@ -13,15 +13,17 @@ class AgentUserDriver implements UserDriverInterface
         $query = DB::table('users');
         UserHierarchy::applyUserScope($query);
         $row = $query->where('id', $id)
+            ->where('status', 'active')
             ->first(['id', 'user_name as name']);
 
-        if (!$row) return null;
+        if (!$row)
+            return null;
 
         return [
-            'id'          => $row->id,
-            'name'        => $row->name,
+            'id' => $row->id,
+            'name' => $row->name,
             'profile_url' => null,
-            'children'    => [],
+            'children' => [],
         ];
     }
 
@@ -39,10 +41,10 @@ class AgentUserDriver implements UserDriverInterface
             ->limit($limit)
             ->get(['id', 'user_name as name'])
             ->map(fn($row) => [
-                'id'          => $row->id,
-                'name'        => $row->name,
+                'id' => $row->id,
+                'name' => $row->name,
                 'profile_url' => null,
-                'children'    => [],
+                'children' => [],
             ])
             ->all();
     }
