@@ -99,6 +99,32 @@ class CompanyService
         }
     }
 
+    public function updateStatus($company_id, $status)
+    {
+        $company = companyModule::find($company_id);
+
+        if (!$company) {
+            throw new Exception('Company not found', 404);
+        }
+
+        $company->status = $status;
+        $company->ip_address = request()->ip();
+        $company->save();
+
+        return [
+            'status' => 'success',
+            'message' => $status === 'active'
+                ? 'Company activated successfully.'
+                : 'Company deactivated successfully.',
+            'data' => [
+                'id' => $company->id,
+                'owner_name' => $company->owner_name,
+                'company_type' => $company->company_type,
+                'status' => $company->status,
+            ],
+        ];
+    }
+
     public function companyList()
     {
         try {
@@ -110,6 +136,7 @@ class CompanyService
                 'companies.phone' => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
                 'companies.email' => !empty($filters['email']) ? ['like' => $filters['email']] : null,
                 'companies.state' => !empty($filters['state']) ? ['like' => $filters['state']] : null,
+                'companies.status' => !empty($filters['status']) ? $filters['status'] : null,
             ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;

@@ -57,6 +57,9 @@ class UserService
             if (!empty($filters['device_name'])) {
                 $cleanFilters['users.device_name'] = ['like' => $filters['device_name']];
             }
+            if (!empty($filters['status'])) {
+                $cleanFilters['users.Status'] = ['=' => $filters['status']];
+            }
             if (!empty($filters['created_at']) && is_array($filters['created_at'])) {
                 $cleanFilters['users.created_at'] = [
                     'between' => [
@@ -191,6 +194,26 @@ class UserService
     public function delete($id)
     {
         return $this->repo->delete($id);
+    }
+
+    public function updateStatus($id, $status)
+    {
+        if ((int) $id === (int) auth()->id()) {
+            throw new \Exception('You cannot change your own account status.');
+        }
+
+        $user = $this->repo->updateStatus($id, $status);
+
+        return [
+            'data' => [
+                'id' => $user->id,
+                'user_name' => $user->user_name,
+                'status' => $user->status,
+            ],
+            'message' => $status === 'active'
+                ? 'User activated successfully.'
+                : 'User deactivated successfully.',
+        ];
     }
 
     public function visit_shift($user_id = null, array $data = [])
@@ -1407,4 +1430,7 @@ class UserService
             throw $e;
         }
     }
+
+
+
 }

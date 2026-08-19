@@ -56,6 +56,12 @@ class CompaniesExportReport
                 !empty($filters['state']),
                 fn($q) =>
                 $q->where('companies.state', 'like', '%' . trim($filters['state']) . '%')
+            )
+
+            ->when(
+                !empty($filters['status']),
+                fn($q) =>
+                $q->where('companies.status', $filters['status'])
             );
     }
 
@@ -104,6 +110,7 @@ class CompaniesExportReport
             'City',
             'State',
             'Pincode',
+            'Status',
             'Created At',
             'Updated At'
         ]);
@@ -134,6 +141,7 @@ class CompaniesExportReport
                         $row->city,
                         $row->state,
                         $row->pincode,
+                        $row->status,
                         $row->created_at,
                         $row->updated_at
                     ]);

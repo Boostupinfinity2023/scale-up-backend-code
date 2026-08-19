@@ -12,6 +12,7 @@ Route::prefix('v1')
         Route::match(['get', 'post'], '/users', [UserController::class, 'index']);
         Route::post('/users/create', [UserController::class, 'create']);
         Route::put('/users/update/{id}', [UserController::class, 'update']);
+        Route::put('/users/status/{id}', [UserController::class, 'updateStatus']);
         Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
         Route::post('/documents/reupload', [UserController::class, 'reupload']);
 

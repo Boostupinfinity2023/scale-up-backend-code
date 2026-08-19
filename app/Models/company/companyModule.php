@@ -19,7 +19,8 @@ class companyModule extends Model
         'state',
         'pincode',
         'ip_address',
-        'dob'
+        'dob',
+        'status'
     ];
     public $timestamps = false;
 }

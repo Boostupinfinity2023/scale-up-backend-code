@@ -65,6 +65,24 @@ class CompanyController extends Controller
         }
     }
 
+    public function updateStatus($company_id, \App\Http\Requests\Company\UpdateCompanyStatusRequest $request)
+    {
+        try {
+            $result = $this->companyService->updateStatus($company_id, $request->validated()['status']);
+            return $this->successResponse(
+                $result['data'],
+                $result['message'],
+                200
+            );
+        } catch (\Exception $e) {
+            $code = $e->getCode();
+            if ($code < 100 || $code > 599) {
+                $code = 500;
+            }
+            return $this->errorResponse($e->getMessage(), $code);
+        }
+    }
+
     public function exportCompanyData()
     {
         try {

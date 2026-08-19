@@ -296,4 +296,20 @@ class UserRepository
     {
         return User::findOrFail($id)->delete();
     }
+
+    public function updateStatus(int $userId, string $status)
+    {
+        $user = User::findOrFail($userId);
+        $user->status = $status;
+        $user->last_modification_ip = request()->ip();
+        $user->save();
+
+        if ($status !== 'active') {
+            DB::table('session_storage_bucket')
+                ->where('user_id', $userId)
+                ->update(['is_expired' => 'Y']);
+        }
+
+        return $user->fresh();
+    }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Users;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Users\CreateUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
+use App\Http\Requests\Users\UpdateUserStatusRequest;
 use App\Http\Requests\Users\Assigned_workRequest;
 use App\Http\Requests\Users\visitsRequest;
 use App\Http\Requests\Users\DocumentReuploadRequest;
@@ -73,6 +74,20 @@ class UserController extends Controller
                 $user['data'] ?? [],
                 $user['message'] ?? "User updated successfully",
                 201
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function updateStatus(UpdateUserStatusRequest $req, $id)
+    {
+        try {
+            $user = $this->service->updateStatus($id, $req->validated()['status']);
+            return $this->successResponse(
+                $user['data'] ?? [],
+                $user['message'] ?? 'User status updated successfully.',
+                200
             );
         } catch (\Exception $e) {
             throw $e;

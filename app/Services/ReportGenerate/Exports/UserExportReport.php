@@ -66,6 +66,12 @@ class UserExportReport
                     $filters['created_at']['from'] . ' 00:00:00',
                     $filters['created_at']['to'] . ' 23:59:59',
                 ])
+            )
+
+            ->when(
+                !empty($filters['status']),
+                fn($q) =>
+                $q->where('users.status', $filters['status'])
             );
     }
 
@@ -109,6 +115,9 @@ class UserExportReport
             'Contact Number',
             'Email',
             'Role Name',
+            'Total Dealer',
+            'Total Architect',
+            'Total Mason',
             'Device Name',
             'Device ID',
             'Status',
@@ -126,7 +135,10 @@ class UserExportReport
         $this->baseQuery($filters)
             ->select(
                 'users.*',
-                'usr_roles.role_name'
+                'usr_roles.role_name',
+                DB::raw("(SELECT COUNT(DISTINCT uac.cmp_id) FROM usr_assigned_company uac INNER JOIN companies c ON uac.cmp_id = c.id WHERE uac.usr_id = users.id AND c.company_type = 'Dealer') as total_Dealer"),
+                DB::raw("(SELECT COUNT(DISTINCT uac.cmp_id) FROM usr_assigned_company uac INNER JOIN companies c ON uac.cmp_id = c.id WHERE uac.usr_id = users.id AND c.company_type = 'Architect') as total_Architect"),
+                DB::raw("(SELECT COUNT(DISTINCT uac.cmp_id) FROM usr_assigned_company uac INNER JOIN companies c ON uac.cmp_id = c.id WHERE uac.usr_id = users.id AND c.company_type = 'Mason') as total_Mason")
             )
             ->orderByDesc('users.id')
             ->chunk(300, function ($rows) use ($handle, &$sr) {
@@ -140,6 +152,9 @@ class UserExportReport
                         $row->contact_number,
                         $row->email,
                         $row->role_name,
+                        $row->total_Dealer ?? 0,
+                        $row->total_Architect ?? 0,
+                        $row->total_Mason ?? 0,
                         $row->device_name,
                         $row->device_id,
                         $row->status,
