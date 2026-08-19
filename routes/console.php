@@ -11,9 +11,9 @@ Artisan::command('inspire', function () {
 Schedule::command('attendance:auto-checkout')
     ->dailyAt('19:00')
     ->withoutOverlapping()
-    ->timezone(config('app.timezone'));
+    ->timezone('Asia/Kolkata');
 
 Schedule::command('attendance:expire-disable-auto-checkout')
     ->dailyAt('00:00')
     ->withoutOverlapping()
-    ->timezone(config('app.timezone'));
+    ->timezone('Asia/Kolkata');
