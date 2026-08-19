@@ -21,7 +21,8 @@ class ActivityListService
 
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
-            ->leftJoin('users as u', 'a.created_by', '=', 'u.id');
+            ->leftJoin('users as u', 'a.created_by', '=', 'u.id')
+            ->leftJoin('companies as bp', 'a.bill_paid_by_id', '=', 'bp.id');
 
         $baseQuery = UserHierarchy::applyUserScope(
             $baseQuery,
@@ -77,8 +78,10 @@ class ActivityListService
                 'a.meeting_date',
                 'a.cost',
                 'a.billing_amount',
+                'a.bill_paid_by',
                 'a.created_at',
                 'u.user_name as created_by',
+                'bp.owner_name as bill_paid_by_name',
 
                 // attendees count
                 DB::raw("(SELECT COUNT(*) FROM activity_attendees at WHERE at.activity_id = a.id) as attendees")
@@ -118,17 +121,17 @@ class ActivityListService
 
             $dealersPreview = null;
             if ($item->activity_type === 'meeting') {
-                $allDealers      = $dealersGrouped[$item->id] ?? [];
-                $totalDealers    = count($allDealers);
-                $visibleDealers  = array_slice($allDealers, 0, 10);
+                $allDealers = $dealersGrouped[$item->id] ?? [];
+                $totalDealers = count($allDealers);
+                $visibleDealers = array_slice($allDealers, 0, 10);
 
                 $dealersPreview = [
-                    'total'    => $totalDealers,
-                    'more'     => max(0, $totalDealers - 10),  // count for "+N more"
-                    'dealers'  => array_map(fn($d) => [
-                        'dealer_id'     => $d->dealer_id,
-                        'dealer_name'   => $d->dealer_name,
-                        'created_at'    => $d->created_at,
+                    'total' => $totalDealers,
+                    'more' => max(0, $totalDealers - 10),  // count for "+N more"
+                    'dealers' => array_map(fn($d) => [
+                        'dealer_id' => $d->dealer_id,
+                        'dealer_name' => $d->dealer_name,
+                        'created_at' => $d->created_at,
                     ], $visibleDealers),
                 ];
             }
@@ -143,8 +146,10 @@ class ActivityListService
                         'title' => $item->meeting_title,
                         'date' => $item->meeting_date,
                         'billing_amount' => $item->billing_amount,
+                        'bill_paid_by' => $item->bill_paid_by,
+                        'bill_paid_by_name' => $item->bill_paid_by_name,
                         'attendees' => $item->attendees,
-                        'dealers'        => $dealersPreview,
+                        'dealers' => $dealersPreview,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];

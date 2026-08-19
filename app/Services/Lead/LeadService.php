@@ -83,7 +83,8 @@ class LeadService
                 $join->on('rb.id', '=', DB::raw('COALESCE(lrv.latest_req_id, lrl.latest_req_id)'));
             })
 
-            ->leftJoin('companies as c', 'c.id', '=', 'rb.assign_dealer')
+            ->leftJoin('companies as c', 'c.id', '=', 'leads.assign_dealer')
+            ->leftJoin('companies as rc', 'rc.id', '=', 'rb.assign_dealer')
 
             ->select([
                 'leads.*',
@@ -196,9 +197,8 @@ class LeadService
                 'rb.quantity as requirement_quantity',
                 'rb.quantity_type as requirement_quantity_type',
 
-                // Dealer (FIXED NULL)
-                DB::raw("COALESCE(c.owner_name, 'N/A') as assigned_dealer_name"),
-                DB::raw("COALESCE(c.phone, 'N/A') as assigned_dealer_phone"),
+                DB::raw("COALESCE(c.owner_name, rc.owner_name) as assigned_dealer_name"),
+                DB::raw("COALESCE(c.phone, rc.phone) as assigned_dealer_phone"),
             ]);
 
         $query = UserHierarchy::applyUserScope(
@@ -1460,8 +1460,10 @@ class LeadService
                 'status' => 1,
                 'priority' => 'medium',
                 'assign_dealer' => $data['assign_dealer'] ?? null,
+            ];
 
-                'requirement' => [
+            if (isset($data['immediate_quantity']) && !empty($data['immediate_quantity'])) {
+                $visitData['requirement'] = [
                     [
                         'requirement' => 'TATA Tiscon 550SD',
                         'quantity' => $data['immediate_quantity'],
@@ -1469,8 +1471,9 @@ class LeadService
                         'source_type' => 'lead',
                         'source_id' => $lead->id,
                     ]
-                ]
-            ];
+                ];
+            }
+
 
             $visitService = new Visit_Schedule();
             $visitService->createVisit($visitData, false);
@@ -1662,13 +1665,13 @@ class LeadService
 
                 'estimated_construction_area' =>
                     array_key_exists('estimated_construction_area', $data)
-                        ? $data['estimated_construction_area']
-                        : $lead->estimated_construction_area,
+                    ? $data['estimated_construction_area']
+                    : $lead->estimated_construction_area,
 
                 'cement_brand' =>
                     array_key_exists('cement_brand', $data)
-                        ? $data['cement_brand']
-                        : $lead->cement_brand,
+                    ? $data['cement_brand']
+                    : $lead->cement_brand,
 
                 'lead_status' =>
                     $data['lead_status'] ?? $lead->lead_status,

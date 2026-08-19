@@ -88,7 +88,9 @@ class UserService
                 'pan_card_number' => DB::raw('MAX(usr_additional_information.pan_card_number) as pan_card_number'),
                 'account_number' => DB::raw('MAX(usr_additional_information.account_number) as account_number'),
                 'driving_license_number' => DB::raw('MAX(usr_additional_information.driving_license_number) as driving_license_number'),
-                'total_companies' => DB::raw('COUNT(DISTINCT usr_assigned_company.cmp_id) as total_companies'),
+                'total_Dealer' => DB::raw("COUNT(DISTINCT CASE WHEN companies.company_type = 'Dealer' THEN usr_assigned_company.cmp_id END) as total_Dealer"),
+                'total_Architect' => DB::raw("COUNT(DISTINCT CASE WHEN companies.company_type = 'Architect' THEN usr_assigned_company.cmp_id END) as total_Architect"),
+                'total_Mason' => DB::raw("COUNT(DISTINCT CASE WHEN companies.company_type = 'Mason' THEN usr_assigned_company.cmp_id END) as total_Mason"),
             ];
 
 
@@ -133,6 +135,11 @@ class UserService
                         'type' => 'left',
                         'table' => 'usr_assigned_company',
                         'on' => ['users.id', '=', 'usr_assigned_company.usr_id']
+                    ],
+                    [
+                        'type' => 'left',
+                        'table' => 'companies',
+                        'on' => ['usr_assigned_company.cmp_id', '=', 'companies.id']
                     ]
                 ],
                 'filters' => $cleanFilters,
@@ -171,7 +178,6 @@ class UserService
             throw $e;
         }
     }
-
     public function create($data)
     {
         return $this->repo->create($data);
@@ -330,11 +336,11 @@ class UserService
                 "visit_schedules.reference_type" => !empty($filters["visit_entries_type"]) ? trim($filters["visit_entries_type"]) : null,
                 "visit_schedules.priority" => $filters["priority"] ?? null,
                 "visit_schedules.followup_date_from" =>
-                !empty($filters["dateRange"]["from"])
+                    !empty($filters["dateRange"]["from"])
                     ? [">=" => $filters["dateRange"]["from"] . ' 00:00:00']
                     : null,
                 "visit_schedules.followup_date_to" =>
-                !empty($filters["dateRange"]["to"])
+                    !empty($filters["dateRange"]["to"])
                     ? ["<=" => $filters["dateRange"]["to"] . ' 23:59:59']
                     : null,
             ], function ($value) {
@@ -790,12 +796,12 @@ class UserService
                     "visit_schedules.priority" => $filters["priority"] ?? null,
 
                     "visit_schedules.followup_date_from" =>
-                    !empty($filters["dateRange"]["from"])
+                        !empty($filters["dateRange"]["from"])
                         ? [">=" => $filters["dateRange"]["from"]]
                         : null,
 
                     "visit_schedules.followup_date_to" =>
-                    !empty($filters["dateRange"]["to"])
+                        !empty($filters["dateRange"]["to"])
                         ? ["<=" => $filters["dateRange"]["to"]]
                         : null,
                 ],

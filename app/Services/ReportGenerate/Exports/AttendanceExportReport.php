@@ -18,18 +18,19 @@ class AttendanceExportReport
 
     protected function attendanceFilter($query, $filters)
     {
+        $dateFrom = $filters["dateRange"]["from"] ?? now()->toDateString();
+        $dateTo = $filters["dateRange"]["to"] ?? now()->toDateString();
+
         return $query
-            ->when(!empty($filters["user_id"]),    fn($q) => $q->where("users.id",                   $filters["user_id"]))
-            ->when(!empty($filters["work_mode"]),  fn($q) => $q->where("attendance_sheet.work_mode", $filters["work_mode"]))
-            ->when(!empty($filters["name"]),       fn($q) => $q->where("users.user_name", "like", "%" . trim($filters["name"])  . "%"))
-            ->when(!empty($filters["email"]),      fn($q) => $q->where("users.email",     "like", "%" . trim($filters["email"]) . "%"))
-            ->when(
-                !empty($filters["dateRange"]["from"]) && !empty($filters["dateRange"]["to"]),
-                fn($q) => $q->whereBetween("attendance_sheet.clockIn", [
-                    $filters["dateRange"]["from"] . " 00:00:00",
-                    $filters["dateRange"]["to"]   . " 23:59:59",
-                ])
-            );
+            ->when(!empty($filters["user_id"]), fn($q) => $q->where("users.id", $filters["user_id"]))
+            ->when(!empty($filters["work_mode"]), fn($q) => $q->where("attendance_sheet.work_mode", $filters["work_mode"]))
+            ->when(!empty($filters["name"]), fn($q) => $q->where("users.user_name", "like", "%" . trim($filters["name"]) . "%"))
+            ->when(!empty($filters["email"]), fn($q) => $q->where("users.email", "like", "%" . trim($filters["email"]) . "%"))
+            ->when(!empty($filters["state"]), fn($q) => $q->where("users.state", "like", "%" . trim($filters["state"]) . "%"))
+            ->whereBetween("attendance_sheet.clockIn", [
+                $dateFrom . " 00:00:00",
+                $dateTo . " 23:59:59",
+            ]);
     }
 
     protected function baseQuery($filters)
@@ -63,42 +64,44 @@ class AttendanceExportReport
     private function getAbsentRows(array $filters, array $presentLookup): array
     {
         // Skip absent if work_mode filter is active (absent rows have no work_mode)
-        if (!empty($filters["work_mode"])) return [];
+        if (!empty($filters["work_mode"]))
+            return [];
 
         $dateFrom = $filters["dateRange"]["from"] ?? now()->toDateString();
-        $dateTo   = $filters["dateRange"]["to"]   ?? now()->toDateString();
+        $dateTo = $filters["dateRange"]["to"] ?? now()->toDateString();
 
         $users = User::where('status', 'active')
-            ->when(!empty($filters["user_id"]), fn($q) => $q->where('id',        $filters["user_id"]))
-            ->when(!empty($filters["name"]),    fn($q) => $q->where('user_name', 'like', '%' . trim($filters["name"])  . '%'))
-            ->when(!empty($filters["email"]),   fn($q) => $q->where('email',     'like', '%' . trim($filters["email"]) . '%'))
+            ->when(!empty($filters["user_id"]), fn($q) => $q->where('id', $filters["user_id"]))
+            ->when(!empty($filters["name"]), fn($q) => $q->where('user_name', 'like', '%' . trim($filters["name"]) . '%'))
+            ->when(!empty($filters["email"]), fn($q) => $q->where('email', 'like', '%' . trim($filters["email"]) . '%'))
+            ->when(!empty($filters["state"]), fn($q) => $q->where('state', 'like', '%' . trim($filters["state"]) . '%'))
             ->get(['id', 'user_name', 'email']);
 
         $absentRows = [];
-        $cursor     = Carbon::parse($dateFrom);
-        $end        = Carbon::parse($dateTo);
+        $cursor = Carbon::parse($dateFrom);
+        $end = Carbon::parse($dateTo);
 
         while ($cursor->lte($end)) {
             $date = $cursor->toDateString();
             foreach ($users as $user) {
                 if (!isset($presentLookup[$user->id . '_' . $date])) {
                     $absentRows[] = [
-                        'id'                 => null,
-                        'usr_id'             => $user->id,
-                        'user_name'          => $user->user_name,
-                        'email'              => $user->email,
-                        'work_mode'          => null,
-                        'clockIn'            => null,
-                        'clockIn_latitude'   => null,
-                        'clockIn_longitude'  => null,
-                        'clockIn_address'    => null,
-                        'clockOut'           => null,
-                        'clockOut_latitude'  => null,
+                        'id' => null,
+                        'usr_id' => $user->id,
+                        'user_name' => $user->user_name,
+                        'email' => $user->email,
+                        'work_mode' => null,
+                        'clockIn' => null,
+                        'clockIn_latitude' => null,
+                        'clockIn_longitude' => null,
+                        'clockIn_address' => null,
+                        'clockOut' => null,
+                        'clockOut_latitude' => null,
                         'clockOut_longitude' => null,
-                        'clockOut_address'   => null,
-                        'created_at'         => null,
-                        'date'               => $date,
-                        'attendance_status'  => 'absent',
+                        'clockOut_address' => null,
+                        'created_at' => null,
+                        'date' => $date,
+                        'attendance_status' => 'absent',
                     ];
                 }
             }
@@ -144,13 +147,7 @@ class AttendanceExportReport
             'Work Mode',
             'Date',
             'Clock In',
-            'Clock In Latitude',
-            'Clock In Longitude',
-            'Clock In Address',
             'Clock Out',
-            'Clock Out Latitude',
-            'Clock Out Longitude',
-            'Clock Out Address',
             'Total Working Hours',
             'Status',
             'Created At',
@@ -181,7 +178,7 @@ class AttendanceExportReport
         );
 
         // ── 5. Write rows ─────────────────────────────────────────────────────
-        $sr    = 1;
+        $sr = 1;
         $batch = 0;
 
         foreach ($merged as $row) {
@@ -198,19 +195,13 @@ class AttendanceExportReport
                 $row['usr_id'],
                 $row['user_name'],
                 $row['email'],
-                $row['work_mode']          ?? '-',
-                $row['date']               ?? '-',
-                $row['clockIn']            ?? '-',
-                $row['clockIn_latitude']   ?? '-',
-                $row['clockIn_longitude']  ?? '-',
-                $row['clockIn_address']    ?? '-',
-                $row['clockOut']           ?? '-',
-                $row['clockOut_latitude']  ?? '-',
-                $row['clockOut_longitude'] ?? '-',
-                $row['clockOut_address']   ?? '-',
+                $row['work_mode'] ?? '-',
+                $row['date'] ?? '-',
+                $row['clockIn'] ?? '-',
+                $row['clockOut'] ?? '-',
                 $workingHours,
                 $row['attendance_status'],
-                $row['created_at']         ?? '-',
+                $row['created_at'] ?? '-',
             ]);
 
             $batch++;

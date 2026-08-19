@@ -28,11 +28,7 @@ class ActivityController extends Controller
                 200
             );
         } catch (\Exception $e) {
-            return $this->successResponse(
-                $response['data'],
-                $response['message'],
-                200
-            );
+            throw $e;
         }
     }
 }

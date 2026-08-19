@@ -191,6 +191,7 @@ class AttendanceService
                 ->when(!empty($filters["work_mode"]), fn($q) => $q->where('attendance_sheet.work_mode', $filters["work_mode"]))
                 ->when(!empty($filters["name"]), fn($q) => $q->where('users.user_name', 'like', '%' . $filters["name"] . '%'))
                 ->when(!empty($filters["email"]), fn($q) => $q->where('users.email', 'like', '%' . $filters["email"] . '%'))
+                ->when(!empty($filters["state"]), fn($q) => $q->where('users.state', 'like', '%' . $filters["state"] . '%'))
                 ->when(true, fn($q) => UserHierarchy::applyUserScope($q, 'users'))
                 ->get()
                 ->map(fn($row) => (array) $row + ['attendance_status' => 'present'])
@@ -210,6 +211,7 @@ class AttendanceService
                     ->when(!empty($filters["user_id"]), fn($q) => $q->where('id', $filters["user_id"]))
                     ->when(!empty($filters["name"]), fn($q) => $q->where('user_name', 'like', '%' . $filters["name"] . '%'))
                     ->when(!empty($filters["email"]), fn($q) => $q->where('email', 'like', '%' . $filters["email"] . '%'))
+                    ->when(!empty($filters["state"]), fn($q) => $q->where('users.state', 'like', '%' . $filters["state"] . '%'))
                     ->get(['id', 'user_name', 'email']);
 
                 $cursor = \Carbon\Carbon::parse($dateFrom);
