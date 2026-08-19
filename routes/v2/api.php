@@ -110,6 +110,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::post('/activities/create', [ActivityController::class, 'store']);
     Route::post('/activities', [ActivityListController::class, 'indexApp']);
+    Route::get('/activities/{id}', [ActivityListController::class, 'show']);
 
     Route::post('/leave/create', [LeaveController::class, 'create']);
     Route::match(['GET', 'POST'], '/leave/list', [LeaveController::class, 'Applist']);

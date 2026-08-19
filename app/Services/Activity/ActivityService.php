@@ -24,7 +24,7 @@ class ActivityService
             /* ================= IMAGE ================= */
 
             if (isset($image) && !empty($image)) {
-                $move = (new moveBucket())->tmp_to_moveBucket($image, 'activities');
+                $move = (new moveBucket())->tmp_to_moveBucket($image, 'activities/');
                 if (!$move['status']) {
                     return $move;
                 }

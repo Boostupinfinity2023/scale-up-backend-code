@@ -129,7 +129,7 @@ class LeaveServices
     {
         try {
             if (isset($data['attachmant']) && !empty($data['attachmant'])) {
-                $move = (new moveBucket())->tmp_to_moveBucket($data['attachmant'], 'leaves');
+                $move = (new moveBucket())->tmp_to_moveBucket($data['attachmant'], 'leaves/');
                 if (!$move['status']) {
                     return $move;
                 }
