@@ -145,4 +145,21 @@ class CompanyController extends Controller
             return $this->errorResponse($e->getMessage(), 500);
         }
     }
+
+    public function get_assigned_users($company_id, Request $request)
+    {
+        try {
+            $page = $request->get('page', 1);
+            $limit = $request->get('limit', 10);
+            $result = $this->companyService->get_assigned_users($company_id, $page, $limit);
+            return $this->successResponse(
+                $result['records'] ?? [],
+                'Assigned users fetched successfully.',
+                200,
+                $result['meta'] ?? []
+            );
+        } catch (\Exception $e) {
+            return $this->errorResponse($e->getMessage(), 500);
+        }
+    }
 }

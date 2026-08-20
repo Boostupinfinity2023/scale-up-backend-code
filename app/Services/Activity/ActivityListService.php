@@ -305,7 +305,7 @@ class ActivityListService
             'bill_paid_by_dealer' => $this->billPaidByDealer($activity),
             'created_by' => $activity->created_by,
             'created_at' => $activity->created_at,
-            'image' => $this->imageUrl($activity->image),
+            'image' => $activity->image,
             'dealers' => $this->getDealers($activity->id),
             'attendees' => $this->getAttendees($activity->id),
         ];
@@ -320,7 +320,7 @@ class ActivityListService
             'description' => $activity->description,
             'created_by' => $activity->created_by,
             'created_at' => $activity->created_at,
-            'image' => $this->imageUrl($activity->image),
+            'image' => $activity->image,
             'dealers' => $this->getDealers($activity->id),
             'attendees' => $this->getAttendees($activity->id),
         ];
@@ -338,7 +338,7 @@ class ActivityListService
             'cost' => $activity->cost,
             'created_by' => $activity->created_by,
             'created_at' => $activity->created_at,
-            'image' => $this->imageUrl($activity->image),
+            'image' => $activity->image,
         ];
     }
 
@@ -353,7 +353,7 @@ class ActivityListService
             'social_link' => $activity->social_link,
             'created_by' => $activity->created_by,
             'created_at' => $activity->created_at,
-            'image' => $this->imageUrl($activity->image),
+            'image' => $activity->image,
         ];
     }
 
@@ -417,17 +417,6 @@ class ActivityListService
             'phone' => $activity->bill_paid_by_phone,
             'code' => $activity->bill_paid_by_code,
         ];
-    }
-
-    private function imageUrl($image): ?string
-    {
-        if (empty($image)) {
-            return null;
-        }
-
-        $baseUrl = rtrim((string) config('app.file_bucket_base_url'), '/');
-
-        return $baseUrl !== '' ? $baseUrl . '/' . ltrim($image, '/') : $image;
     }
 
     public function getActivitiesApp($request)

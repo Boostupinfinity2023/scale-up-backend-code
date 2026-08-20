@@ -150,7 +150,8 @@ class CompanyService
                 'table' => 'companies',
                 'select' => ["companies.*"],
                 'filters' => $cleanFilters
-            ]);;
+            ]);
+            ;
             return [
                 'status' => 'success',
                 'message' => 'Company record fetch successfully.',
@@ -318,6 +319,9 @@ class CompanyService
         if ($view === 'all' || $view === 'requirements') {
             $responseData['leads'] = $this->get_assigned_leads($company_id, $companydata->company_type, $page, $limit);
         }
+        if ($view === 'all' || $view === 'users') {
+            $responseData['assigned_users'] = $this->get_assigned_users($company_id, $page, $limit);
+        }
 
         return [
             'success' => true,
@@ -380,6 +384,45 @@ class CompanyService
                 'active_page' => (int) $page,
                 'limit' => (int) $limit,
                 'pages' => ceil($total / $limit)
+            ],
+        ];
+    }
+
+    public function get_assigned_users($company_id = null, $page = 1, $limit = 10)
+    {
+        $offset = ($page - 1) * $limit;
+
+        $query = DB::table('usr_assigned_company')
+            ->join('users', 'users.id', '=', 'usr_assigned_company.usr_id')
+            ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
+            ->select(
+                'users.id',
+                'users.user_name',
+                'users.email',
+                'users.contact_number',
+                'usr_roles.role_name',
+                'users.status',
+            );
+
+        if ($company_id) {
+            $query->where('usr_assigned_company.cmp_id', $company_id);
+        }
+
+        $total = (clone $query)->count();
+
+        $records = $query
+            ->orderBy('users.id', 'desc')
+            ->offset($offset)
+            ->limit($limit)
+            ->get();
+
+        return [
+            'records' => $records,
+            'meta' => [
+                'total' => $total,
+                'active_page' => (int) $page,
+                'limit' => (int) $limit,
+                'pages' => $limit > 0 ? ceil($total / $limit) : 0
             ],
         ];
     }

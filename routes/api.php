@@ -65,6 +65,7 @@ Route::prefix('v1')
         Route::match(['post', 'get'], '/company/view/{company_id}', [CompanyController::class, 'index']);
         Route::get('/company/visits/{company_id}', [CompanyController::class, 'company_visits']);
         Route::get('/company/leads/{company_id}', [CompanyController::class, 'get_assigned_leads']);
+        Route::get('/company/users/{company_id}', [CompanyController::class, 'get_assigned_users']);
         Route::get('/assigned-companies/{user_id?}', [AssignedCompanyController::class, 'assignedCompanyList']);
         Route::post('/assigned-companies/assign', [AssignedCompanyController::class, 'assignCompanies']);
         Route::delete('/assigned-companies/remove', [AssignedCompanyController::class, 'removeAssignedCompanies']);
