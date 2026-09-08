@@ -85,6 +85,8 @@ class UserService
                 'status' => 'users.status',
                 'created_at' => 'users.created_at',
                 'parent_user_id' => 'users.parent_user_id',
+                'joining_date' => 'users.joining_date',
+                'created_by_name' => DB::raw('MAX(created_by.user_name) as created_by_name'),
 
                 'role_name' => DB::raw('MAX(usr_roles.role_name) as role_name'),
                 'adhar_card_number' => DB::raw('MAX(usr_additional_information.adhar_card_number) as adhar_card_number'),
@@ -131,6 +133,11 @@ class UserService
                     ],
                     [
                         'type' => 'left',
+                        'table' => 'users as created_by',
+                        'on' => ['users.create_by', '=', 'created_by.id']
+                    ],
+                    [
+                        'type' => 'left',
                         'table' => 'usr_additional_information',
                         'on' => ['users.id', '=', 'usr_additional_information.usr_id']
                     ],
@@ -161,7 +168,8 @@ class UserService
                     'users.pin',
                     'users.address',
                     'users.status',
-                    'users.created_at'
+                    'users.created_at',
+                    'users.joining_date'
                 ],
                 'custom_query' => function ($query) {
                     return UserHierarchy::applyUserScope(
@@ -365,6 +373,13 @@ class UserService
                 "visit_schedules.followup_date_to" =>
                     !empty($filters["dateRange"]["to"])
                     ? ["<=" => $filters["dateRange"]["to"] . ' 23:59:59']
+                    : null,
+                "visit_schedules.created_at" =>
+                    !empty($filters["created_at"]["from"]) && !empty($filters["created_at"]["to"])
+                    ? ["between" => [
+                        $filters["created_at"]["from"] . ' 00:00:00',
+                        $filters["created_at"]["to"] . ' 23:59:59',
+                    ]]
                     : null,
             ], function ($value) {
                 if ($value === null || $value === "") {

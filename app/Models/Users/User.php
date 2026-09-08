@@ -23,6 +23,7 @@ class User extends Model
         'pin',
         'address',
         'status',
+        'joining_date',
         'create_by'
     ];
 

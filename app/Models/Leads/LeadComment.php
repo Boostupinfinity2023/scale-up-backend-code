@@ -12,6 +12,8 @@ class LeadComment extends Model
         'source_id',
         'parent_id',
         'comment',
+        'followup_date',
+        'followup_time',
         'added_by'
     ];
 

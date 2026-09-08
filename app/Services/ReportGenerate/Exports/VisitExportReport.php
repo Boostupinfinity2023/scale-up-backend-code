@@ -62,6 +62,15 @@ class VisitExportReport
                 !empty($filters["dateRange"]["to"]),
                 fn($q) =>
                 $q->where("visit_schedules.followup_date_to", '<=', $filters["dateRange"]["to"] . ' 23:59:59')
+            )
+
+            ->when(
+                !empty($filters["created_at"]["from"]) && !empty($filters["created_at"]["to"]),
+                fn($q) =>
+                $q->whereBetween("visit_schedules.created_at", [
+                    $filters["created_at"]["from"] . ' 00:00:00',
+                    $filters["created_at"]["to"] . ' 23:59:59',
+                ])
             );
     }
 

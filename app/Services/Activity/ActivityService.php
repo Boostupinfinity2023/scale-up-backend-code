@@ -4,9 +4,10 @@ namespace App\Services\Activity;
 
 use App\Models\Activity\Activity;
 use App\Models\Expense\ExpenseModules;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use App\Services\Media\moveBucket;
+use App\Traits\UserHierarchy;
 
 class ActivityService
 {
@@ -20,6 +21,12 @@ class ActivityService
 
             if (($data['bill_paid_by'] ?? null) !== 'dealer') {
                 $data['bill_paid_by_id'] = null;
+            }
+
+            if (($data['activity_type'] ?? null) !== 'meeting') {
+                $data['payment_status'] = null;
+            } elseif (empty($data['payment_status'])) {
+                $data['payment_status'] = 'pending';
             }
             /* ================= IMAGE ================= */
 
@@ -91,5 +98,100 @@ class ActivityService
 
             throw $e;
         }
+    }
+
+    public function updatePaymentStatus($id, string $paymentStatus)
+    {
+        $activity = $this->findScopedActivity($id);
+
+        if (!$activity) {
+            return [
+                'status' => 'error',
+                'message' => 'Activity not found',
+                'data' => [],
+                'code' => 404,
+            ];
+        }
+
+        if ($activity->activity_type !== 'meeting') {
+            return [
+                'status' => 'error',
+                'message' => 'Payment status can only be updated for meetings',
+                'data' => [],
+                'code' => 400,
+            ];
+        }
+
+        Activity::where('id', $id)->update([
+            'payment_status' => $paymentStatus,
+        ]);
+
+        $this->forgetActivityCache($id);
+
+        $updated = Activity::find($id);
+
+        return [
+            'status' => 'success',
+            'message' => 'Payment status updated successfully',
+            'data' => $updated,
+        ];
+    }
+
+    public function delete($id)
+    {
+        $activity = $this->findScopedActivity($id);
+
+        if (!$activity) {
+            return [
+                'status' => 'error',
+                'message' => 'Activity not found',
+                'data' => [],
+                'code' => 404,
+            ];
+        }
+
+        DB::beginTransaction();
+
+        try {
+            DB::table('activity_dealers')->where('activity_id', $id)->delete();
+            DB::table('activity_attendees')->where('activity_id', $id)->delete();
+            Activity::where('id', $id)->delete();
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
+
+        $this->forgetActivityCache($id);
+
+        return [
+            'status' => 'success',
+            'message' => 'Activity deleted successfully',
+            'data' => [],
+        ];
+    }
+
+    private function findScopedActivity($id)
+    {
+        $query = DB::table('activities as a')
+            ->leftJoin('users as u', 'a.created_by', '=', 'u.id')
+            ->where('a.id', $id);
+
+        $query = UserHierarchy::applyUserScope($query, 'u');
+
+        return $query->select('a.*')->first();
+    }
+
+    private function forgetActivityCache($id): void
+    {
+        Cache::forget(implode(':', [
+            'activity',
+            'detail',
+            $id,
+            'viewer',
+            auth()->id() ?? 'guest',
+        ]));
     }
 }

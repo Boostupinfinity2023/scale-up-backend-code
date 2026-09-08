@@ -47,6 +47,10 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
 
     Route::post('/media/upload/tmp', [MediaController::class, 'uploadMedia']);
 
+    Route::get('/calling/dashboard', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'dashboard']);
+    Route::get('/calling/upcoming', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'upcoming']);
+    Route::get('/calling/telecallers', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'telecallers']);
+
     Route::post('/lead', [LeadController::class, 'index']);
     Route::post('/lead/create', [LeadController::class, 'create']);
     Route::put('/lead/update/{lead_id}', [LeadController::class, 'update']);
@@ -111,6 +115,7 @@ Route::prefix('v2')->middleware(JwtMiddleware::class)->group(function () {
     Route::post('/activities/create', [ActivityController::class, 'store']);
     Route::post('/activities', [ActivityListController::class, 'indexApp']);
     Route::get('/activities/{id}', [ActivityListController::class, 'show']);
+    Route::match(['delete', 'post'], '/activities/delete/{id}', [ActivityController::class, 'delete']);
 
     Route::post('/leave/create', [LeaveController::class, 'create']);
     Route::match(['GET', 'POST'], '/leave/list', [LeaveController::class, 'Applist']);

@@ -14,6 +14,8 @@ class ActivityExportReport
         'expert_camp' => 'Ask The Expert Camp',
         'milestone' => 'Milestone Celebration',
         'green_certificate' => 'GO Green Certificate',
+        'rim_test' => 'Rim Test',
+        'weight_test' => 'Weight Test',
     ];
 
     public function __construct($progressCallback = null)
@@ -56,6 +58,10 @@ class ActivityExportReport
                 fn($q) => $q->whereDate('a.meeting_date', $filters['meeting_date'])
             )
             ->when(
+                !empty($filters['payment_status']),
+                fn($q) => $q->where('a.payment_status', $filters['payment_status'])
+            )
+            ->when(
                 !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']),
                 function ($q) use ($filters) {
                     $from = $filters['dateRange']['from'];
@@ -93,6 +99,8 @@ class ActivityExportReport
                 'a.cost',
                 'a.billing_amount',
                 'a.bill_paid_by',
+                'a.payment_status',
+                'a.image',
                 'bp.owner_name as bill_paid_by_name',
                 'a.created_at',
                 'u.user_name as created_by',
@@ -161,6 +169,7 @@ class ActivityExportReport
                 'Meeting Date',
                 'Billing Amount',
                 'Bill Paid By',
+                'Payment Status',
                 'Dealer',
                 'Attendees',
                 'Attendee Names',
@@ -192,6 +201,24 @@ class ActivityExportReport
                 'Created By',
                 'Created At',
             ],
+            'rim_test' => [
+                'ID',
+                'Activity',
+                'Customer Name',
+                'Phone',
+                'Photo',
+                'Created By',
+                'Created At',
+            ],
+            'weight_test' => [
+                'ID',
+                'Activity',
+                'Customer Name',
+                'Phone',
+                'Photo',
+                'Created By',
+                'Created At',
+            ],
             default => ['ID', 'Activity', 'Created By', 'Created At'],
         };
     }
@@ -208,6 +235,7 @@ class ActivityExportReport
                 $row->meeting_date,
                 $row->billing_amount,
                 $this->billPaidByLabel($row),
+                $this->paymentStatusLabel($row),
                 $row->dealers,
                 $row->attendees,
                 $row->attendee_details,
@@ -239,6 +267,15 @@ class ActivityExportReport
                 $row->created_by,
                 $row->created_at,
             ],
+            'rim_test', 'weight_test' => [
+                $row->id,
+                $label,
+                $row->customer_name,
+                $row->phone_number,
+                $row->image,
+                $row->created_by,
+                $row->created_at,
+            ],
             default => [
                 $row->id,
                 $label,
@@ -259,5 +296,15 @@ class ActivityExportReport
         }
 
         return $row->bill_paid_by ?? '';
+    }
+
+    private function paymentStatusLabel(object $row): string
+    {
+        return match ($row->payment_status) {
+            'paid' => 'Paid',
+            'pending' => 'Pending',
+            'not_done' => 'Not Done',
+            default => $row->payment_status ?? '',
+        };
     }
 }

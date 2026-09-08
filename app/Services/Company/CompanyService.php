@@ -24,6 +24,9 @@ class CompanyService
         try {
             $data['ip_address'] = request()->ip();
             $data['dob'] = Carbon::now()->toDateString();
+            if (array_key_exists('cmp_id', $data) && blank($data['cmp_id'])) {
+                $data['cmp_id'] = null;
+            }
             $insertCompany = companyModule::create($data);
             DB::commit();
             return [
@@ -81,6 +84,9 @@ class CompanyService
         DB::beginTransaction();
         try {
             $data['ip_address'] = request()->ip();
+            if (array_key_exists('cmp_id', $data) && blank($data['cmp_id'])) {
+                $data['cmp_id'] = null;
+            }
             $updated = companyModule::where('id', $company_id)->update($data);
             $company = companyModule::find($company_id);
             DB::commit();

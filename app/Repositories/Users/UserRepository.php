@@ -70,6 +70,10 @@ class UserRepository
                 }, $data['user_documents']);
             }
 
+            if (array_key_exists('joining_date', $data) && blank($data['joining_date'])) {
+                $data['joining_date'] = null;
+            }
+
             $data['last_modification_ip'] = request()->ip();
             $data['create_by'] = auth()->id();
 
@@ -174,10 +178,15 @@ class UserRepository
                 'pin',
                 'address',
                 'device_name',
-                'device_id'
+                'device_id',
+                'joining_date'
             ];
 
             $userData = array_intersect_key($data, array_flip($userFields));
+
+            if (array_key_exists('joining_date', $userData) && blank($userData['joining_date'])) {
+                $userData['joining_date'] = null;
+            }
 
             if (!empty($userData)) {
                 $userData['last_modification_ip'] = request()->ip();

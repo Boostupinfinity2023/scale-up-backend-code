@@ -44,6 +44,7 @@ class UpdateUserRequest extends FormRequest
             'driving_license_number' => 'sometimes|nullable|string|max:20',
             'device_name' => 'sometimes|nullable|string|max:255',
             'device_id' => 'sometimes|nullable|string|max:255',
+            'joining_date' => 'sometimes|nullable|date',
             'company_ids' => 'sometimes|array',
             'company_ids.*' => 'integer|exists:companies,id',
         ];

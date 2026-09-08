@@ -11,9 +11,10 @@ class UserListService
     private const PAGE_LIMIT   = 100;
 
     private array $drivers = [
-        'Employee'  => Drivers\EmployeeUserDriver::class,
-        'ASM'       => Drivers\EmployeeUserDriver::class,
-        'BM'        => Drivers\EmployeeUserDriver::class,
+        'Employee'           => Drivers\EmployeeUserDriver::class,
+        'ASM'                => Drivers\EmployeeUserDriver::class,
+        'BM'                 => Drivers\EmployeeUserDriver::class,
+        'CallingDepartment'  => Drivers\EmployeeUserDriver::class,
         'Agent'     => Drivers\AgentUserDriver::class,
         'Dealer'    => Drivers\DealerUserDriver::class,
         'Architect' => Drivers\DealerUserDriver::class,

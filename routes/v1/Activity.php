@@ -11,6 +11,8 @@ Route::prefix('v1')
     ->middleware(JwtMiddleware::class)
     ->group(function () {
         Route::post('/activities/create', [ActivityController::class, 'store']);
+        Route::match(['put', 'post'], '/activities/payment-status/{id}', [ActivityController::class, 'updatePaymentStatus']);
+        Route::match(['delete', 'post'], '/activities/delete/{id}', [ActivityController::class, 'delete']);
         Route::post('/activities', [ActivityListController::class, 'index']);
         Route::get('/activities/{id}', [ActivityListController::class, 'show']);
 

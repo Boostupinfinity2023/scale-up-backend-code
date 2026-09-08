@@ -19,22 +19,22 @@ class LeadExportReport
         return $query->when(
             !empty($filters['leadId']),
             fn($q) =>
-            $q->where('id', trim($filters['leadId']))
+            $q->where('leads.id', trim($filters['leadId']))
         )
             ->when(
                 !empty($filters['customerName']),
                 fn($q) =>
-                $q->where('customer_name', 'like', '%' . trim($filters['customerName']) . '%')
+                $q->where('leads.customer_name', 'like', '%' . trim($filters['customerName']) . '%')
             )
             ->when(
                 !empty($filters['phoneNumber']),
                 fn($q) =>
-                $q->where('phone_number', 'like', '%' . trim($filters['phoneNumber']) . '%')
+                $q->where('leads.phone_number', 'like', '%' . trim($filters['phoneNumber']) . '%')
             )
             ->when(
                 !empty($filters['email']),
                 fn($q) =>
-                $q->where('email', 'like', '%' . trim($filters['email']) . '%')
+                $q->where('leads.email', 'like', '%' . trim($filters['email']) . '%')
             )
             ->when(
                 !empty($filters['status']),
@@ -56,7 +56,7 @@ class LeadExportReport
 
             ->when(
                 !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']),
-                fn($q) => $q->whereBetween('created_at', [
+                fn($q) => $q->whereBetween('leads.created_at', [
                     $filters['dateRange']['from'] . ' 00:00:00',
                     $filters['dateRange']['to'] . ' 23:59:59',
                 ])
@@ -115,6 +115,7 @@ class LeadExportReport
             'Phone Number',
             'Estimated Purchase Quantity',
             'Estimated Purchase Date',
+            'Consumer Finance',
             'Pincode',
             'District',
             'Taluka',
@@ -187,6 +188,7 @@ class LeadExportReport
                         $row->phone_number,
                         $row->deal_quantity . ' ' . $row->deal_unit,
                         $row->expected_purchase_date,
+                        $row->consumer_finance,
                         $row->pin_code,
                         $row->district,
                         $row->taluka,

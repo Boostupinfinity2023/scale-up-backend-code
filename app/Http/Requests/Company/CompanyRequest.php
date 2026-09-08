@@ -26,7 +26,12 @@ class CompanyRequest extends FormRequest
     public function rules(): array
     {
         $isUpdate = in_array($this->method(), ['PUT', 'PATCH']);
+        $companyId = $this->route('company_id');
+
         return [
+            'cmp_id' => $isUpdate
+                ? 'sometimes|nullable|string|max:50|unique:companies,cmp_id,' . $companyId
+                : 'sometimes|nullable|string|max:50|unique:companies,cmp_id',
             'owner_name' => $isUpdate ? 'sometimes|string|min:2|max:100' : 'required|string|min:2|max:100',
             'company_type' => $isUpdate ? 'sometimes|string|in:Dealer,Architect,Mason,Contractor,Supplier,Other' : 'required|string|in:Dealer,Architect,Mason,Contractor,Supplier,Other',
             'phone' => $isUpdate ? 'sometimes|string|min:8|max:15' : 'required|string|min:8|max:15',

@@ -39,6 +39,7 @@ class CreateUserRequest extends FormRequest
             'address' => 'required|string|max:500',
             'device_name' => 'sometimes|nullable|string',
             'device_id' => 'sometimes|nullable|string',
+            'joining_date' => 'sometimes|nullable|date',
 
             'additional_info' => 'sometimes|array',
 

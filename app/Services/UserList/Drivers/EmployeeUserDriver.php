@@ -70,6 +70,9 @@ class EmployeeUserDriver implements UserDriverInterface
             case 'BM':
                 $query->where('role_id', 3);
                 break;
+            case 'CallingDepartment':
+                $query->where('role_id', 5);
+                break;
             case 'Employee':
             default:
                 break;

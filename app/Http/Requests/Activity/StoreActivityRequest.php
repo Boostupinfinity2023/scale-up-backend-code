@@ -23,11 +23,11 @@ class StoreActivityRequest extends FormRequest
     public function rules()
     {
         return [
-            'activity_type' => 'required|in:meeting,expert_camp,milestone,green_certificate',
+            'activity_type' => 'required|in:meeting,expert_camp,milestone,green_certificate,rim_test,weight_test',
 
             // Consumer
-            'customer_name' => 'nullable|string|max:255',
-            'phone_number' => 'nullable|string|max:20',
+            'customer_name' => 'required_if:activity_type,rim_test,weight_test|nullable|string|max:255',
+            'phone_number' => 'required_if:activity_type,rim_test,weight_test|nullable|string|max:20',
             'address' => 'nullable|string',
             'city' => 'nullable|string',
             'state' => 'nullable|string',
@@ -47,6 +47,7 @@ class StoreActivityRequest extends FormRequest
             'billing_amount' => 'nullable|numeric',
             'bill_paid_by' => 'nullable|in:dealer,self',
             'bill_paid_by_id' => 'nullable|integer|required_if:bill_paid_by,dealer',
+            'payment_status' => 'nullable|in:paid,pending,not_done',
             'gifts_used' => 'nullable|string',
             'gift_quantity' => 'nullable|integer',
 

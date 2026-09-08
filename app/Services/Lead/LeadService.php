@@ -246,6 +246,31 @@ class LeadService
             ]);
         }
 
+        if (!empty($filters['calling_status']) && in_array($filters['calling_status'], ['done', 'pending'], true)) {
+            $monthStart = now()->startOfMonth()->toDateTimeString();
+            $monthEnd = now()->endOfMonth()->toDateTimeString();
+            $telecallerId = $filters['telecaller_id'] ?? null;
+
+            $callingExists = function ($q) use ($monthStart, $monthEnd, $telecallerId) {
+                $q->select(DB::raw(1))
+                    ->from('lead_comments as cc')
+                    ->whereColumn('cc.source_id', 'leads.id')
+                    ->where('cc.source_type', 'calling')
+                    ->whereNull('cc.parent_id')
+                    ->whereBetween('cc.created_at', [$monthStart, $monthEnd]);
+
+                if (!empty($telecallerId)) {
+                    $q->where('cc.added_by', $telecallerId);
+                }
+            };
+
+            if ($filters['calling_status'] === 'done') {
+                $query->whereExists($callingExists);
+            } else {
+                $query->whereNotExists($callingExists);
+            }
+        }
+
         // ── Pagination ──────────────────────────────────────────
         $limit = (int) (request()->get('limit') ?? 10);
         $page = (int) (request()->get('page') ?? 1);
@@ -477,6 +502,8 @@ class LeadService
 
             $query = DB::table('requirement_bucket')
                 ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->leftJoin('users', 'users.id', '=', 'requirement_bucket.created_by')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->where(function ($q) use ($visitIds, $leadId) {
                     $q->where(function ($sub) use ($visitIds) {
                         $sub->where('requirement_bucket.source_type', 'visit')
@@ -518,7 +545,11 @@ class LeadService
                     'requirement_bucket.created_at',
                     'companies.owner_name as assign_dealer_name',
                     'companies.email as assign_dealer_email',
-                    'companies.phone as assign_dealer_phone'
+                    'companies.phone as assign_dealer_phone',
+                    'users.id as user_id',
+                    'users.user_name',
+                    'users.role_id',
+                    'usr_roles.role_name'
                 )
                 ->get();
 
@@ -531,6 +562,7 @@ class LeadService
                 $history[] = [
                     'type' => 'requirement',
                     'created_at' => $req->created_at,
+                    'user' => $this->historyActor($req),
                     'data' => $req
                 ];
             }
@@ -543,38 +575,56 @@ class LeadService
 
         /* ================= GET LOGS ================= */
         $logsQuery = DB::table('lead_logs')
-            ->where('lead_id', $leadId);
+            ->leftJoin('users', 'users.id', '=', 'lead_logs.user_id')
+            ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
+            ->where('lead_logs.lead_id', $leadId)
+            ->select(
+                'lead_logs.id',
+                'lead_logs.lead_id',
+                'lead_logs.type',
+                'lead_logs.reference_id',
+                'lead_logs.user_id',
+                'lead_logs.description',
+                'lead_logs.created_at',
+                'users.user_name',
+                'users.role_id',
+                'usr_roles.role_name'
+            );
 
         if ($type === 'visit') {
-            $logsQuery->where('type', 'visit_created');
+            $logsQuery->where('lead_logs.type', 'visit_created');
         }
 
         if ($type === 'Re-Visit') {
-            $logsQuery->where('type', 'visit_created');
+            $logsQuery->where('lead_logs.type', 'visit_created');
         }
 
         if ($type === 'comment') {
-            $logsQuery->where('type', 'comment_added');
+            $logsQuery->where('lead_logs.type', 'comment_added');
+        }
+
+        if ($type === 'calling_comment') {
+            $logsQuery->where('lead_logs.type', 'calling_comment');
         }
 
         if ($type === 'requirement') {
-            $logsQuery->where('type', 'requirement_added');
+            $logsQuery->where('lead_logs.type', 'requirement_added');
         }
 
         // 🔹 DATE FILTER
         if (!empty($fromDate) && !empty($toDate)) {
-            $logsQuery->whereBetween('created_at', [
+            $logsQuery->whereBetween('lead_logs.created_at', [
                 $fromDate . ' 00:00:00',
                 $toDate . ' 23:59:59'
             ]);
         } elseif (!empty($fromDate)) {
-            $logsQuery->whereDate('created_at', '>=', $fromDate);
+            $logsQuery->whereDate('lead_logs.created_at', '>=', $fromDate);
         } elseif (!empty($toDate)) {
-            $logsQuery->whereDate('created_at', '<=', $toDate);
+            $logsQuery->whereDate('lead_logs.created_at', '<=', $toDate);
         }
 
         $logs = $logsQuery
-            ->orderByDesc('created_at')
+            ->orderByDesc('lead_logs.created_at')
             ->offset($offset)
             ->limit($fetchLimit)
             ->get();
@@ -591,7 +641,7 @@ class LeadService
             if ($log->type === 'visit_created') {
                 $visitIds[] = $log->reference_id;
             }
-            if ($log->type === 'comment_added') {
+            if ($log->type === 'comment_added' || $log->type === 'calling_comment') {
                 $commentIds[] = $log->reference_id;
             }
             if ($log->type === 'requirement_added') { // 👈 ADDED
@@ -699,6 +749,7 @@ class LeadService
 
             $visitComments = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->where('lead_comments.source_type', 'visit')
                 ->whereIn('lead_comments.source_id', $visitIds)
                 ->whereNull('lead_comments.parent_id')
@@ -707,7 +758,10 @@ class LeadService
                     'lead_comments.source_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->get();
 
@@ -715,13 +769,17 @@ class LeadService
 
             $visitReplies = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.parent_id', $visitCommentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.parent_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
@@ -746,25 +804,35 @@ class LeadService
 
             $comments = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.id', $commentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.comment',
+                    'lead_comments.followup_date',
+                    'lead_comments.followup_time',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->get()
                 ->keyBy('id');
 
             $replies = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.parent_id', $commentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.parent_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
@@ -791,6 +859,7 @@ class LeadService
                     $history[] = [
                         'type' => 'visit',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'visit' => $visit,
                             'visit_number' => $visitsWithNumber[$visit->id]->visit_number ?? null,
@@ -808,6 +877,23 @@ class LeadService
                     $history[] = [
                         'type' => 'comment',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
+                        'data' => [
+                            'comment' => $comment,
+                            'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
+                        ]
+                    ];
+                }
+            }
+
+            if ($log->type === 'calling_comment' && $type !== 'requirement') {
+                $comment = $comments[$log->reference_id] ?? null;
+
+                if ($comment) {
+                    $history[] = [
+                        'type' => 'calling_comment',
+                        'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'comment' => $comment,
                             'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
@@ -824,6 +910,7 @@ class LeadService
                     $history[] = [
                         'type' => 'requirement',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => $requirement
                     ];
                 }
@@ -834,6 +921,7 @@ class LeadService
                     $history[] = [
                         'type' => 'lead_created',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'message' => 'Lead created'
                         ]
@@ -844,6 +932,7 @@ class LeadService
                     $history[] = [
                         'type' => 'lead_status_updated',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'description' => $log->description
                         ]
@@ -889,6 +978,8 @@ class LeadService
 
             $query = DB::table('requirement_bucket')
                 ->leftJoin('companies', 'requirement_bucket.assign_dealer', '=', 'companies.id')
+                ->leftJoin('users', 'users.id', '=', 'requirement_bucket.created_by')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->where(function ($q) use ($visitIds, $leadId) {
                     $q->where(function ($sub) use ($visitIds) {
                         $sub->where('requirement_bucket.source_type', 'visit')
@@ -930,7 +1021,11 @@ class LeadService
                     'requirement_bucket.created_at',
                     'companies.owner_name as assign_dealer_name',
                     'companies.email as assign_dealer_email',
-                    'companies.phone as assign_dealer_phone'
+                    'companies.phone as assign_dealer_phone',
+                    'users.id as user_id',
+                    'users.user_name',
+                    'users.role_id',
+                    'usr_roles.role_name'
                 )
                 ->get();
 
@@ -943,6 +1038,7 @@ class LeadService
                 $history[] = [
                     'type' => 'requirement',
                     'created_at' => $req->created_at,
+                    'user' => $this->historyActor($req),
                     'data' => $req
                 ];
             }
@@ -955,38 +1051,56 @@ class LeadService
 
         /* ================= GET LOGS ================= */
         $logsQuery = DB::table('lead_logs')
-            ->where('lead_id', $leadId);
+            ->leftJoin('users', 'users.id', '=', 'lead_logs.user_id')
+            ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
+            ->where('lead_logs.lead_id', $leadId)
+            ->select(
+                'lead_logs.id',
+                'lead_logs.lead_id',
+                'lead_logs.type',
+                'lead_logs.reference_id',
+                'lead_logs.user_id',
+                'lead_logs.description',
+                'lead_logs.created_at',
+                'users.user_name',
+                'users.role_id',
+                'usr_roles.role_name'
+            );
 
         if ($type === 'visit') {
-            $logsQuery->where('type', 'visit_created');
+            $logsQuery->where('lead_logs.type', 'visit_created');
         }
 
         if ($type === 'Re-Visit') {
-            $logsQuery->where('type', 'visit_created');
+            $logsQuery->where('lead_logs.type', 'visit_created');
         }
 
         if ($type === 'comment') {
-            $logsQuery->where('type', 'comment_added');
+            $logsQuery->where('lead_logs.type', 'comment_added');
+        }
+
+        if ($type === 'calling_comment') {
+            $logsQuery->where('lead_logs.type', 'calling_comment');
         }
 
         if ($type === 'requirement') {
-            $logsQuery->where('type', 'requirement_added');
+            $logsQuery->where('lead_logs.type', 'requirement_added');
         }
 
         // 🔹 DATE FILTER
         if (!empty($fromDate) && !empty($toDate)) {
-            $logsQuery->whereBetween('created_at', [
+            $logsQuery->whereBetween('lead_logs.created_at', [
                 $fromDate . ' 00:00:00',
                 $toDate . ' 23:59:59'
             ]);
         } elseif (!empty($fromDate)) {
-            $logsQuery->whereDate('created_at', '>=', $fromDate);
+            $logsQuery->whereDate('lead_logs.created_at', '>=', $fromDate);
         } elseif (!empty($toDate)) {
-            $logsQuery->whereDate('created_at', '<=', $toDate);
+            $logsQuery->whereDate('lead_logs.created_at', '<=', $toDate);
         }
 
         $logs = $logsQuery
-            ->orderByDesc('created_at')
+            ->orderByDesc('lead_logs.created_at')
             ->offset($offset)
             ->limit($fetchLimit)
             ->get();
@@ -1003,7 +1117,7 @@ class LeadService
             if ($log->type === 'visit_created') {
                 $visitIds[] = $log->reference_id;
             }
-            if ($log->type === 'comment_added') {
+            if ($log->type === 'comment_added' || $log->type === 'calling_comment') {
                 $commentIds[] = $log->reference_id;
             }
             if ($log->type === 'requirement_added') { //  ADDED
@@ -1111,6 +1225,7 @@ class LeadService
 
             $visitComments = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->where('lead_comments.source_type', 'visit')
                 ->whereIn('lead_comments.source_id', $visitIds)
                 ->whereNull('lead_comments.parent_id')
@@ -1119,7 +1234,10 @@ class LeadService
                     'lead_comments.source_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->get();
 
@@ -1127,13 +1245,17 @@ class LeadService
 
             $visitReplies = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.parent_id', $visitCommentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.parent_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
@@ -1158,25 +1280,35 @@ class LeadService
 
             $comments = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.id', $commentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.comment',
+                    'lead_comments.followup_date',
+                    'lead_comments.followup_time',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->get()
                 ->keyBy('id');
 
             $replies = DB::table('lead_comments')
                 ->leftJoin('users', 'lead_comments.added_by', '=', 'users.id')
+                ->leftJoin('usr_roles', 'usr_roles.id', '=', 'users.role_id')
                 ->whereIn('lead_comments.parent_id', $commentIds)
                 ->select(
                     'lead_comments.id',
                     'lead_comments.parent_id',
                     'lead_comments.comment',
                     'lead_comments.created_at',
-                    'users.user_name as added_by_name'
+                    'users.id as added_by_id',
+                    'users.user_name as added_by_name',
+                    'users.role_id as added_by_role_id',
+                    'usr_roles.role_name as added_by_role_name'
                 )
                 ->orderByDesc('lead_comments.created_at')
                 ->get()
@@ -1203,6 +1335,7 @@ class LeadService
                     $history[] = [
                         'type' => 'visit',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'visit' => $visit,
                             'visit_number' => $visitsWithNumber[$visit->id]->visit_number ?? null,
@@ -1220,6 +1353,23 @@ class LeadService
                     $history[] = [
                         'type' => 'comment',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
+                        'data' => [
+                            'comment' => $comment,
+                            'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
+                        ]
+                    ];
+                }
+            }
+
+            if ($log->type === 'calling_comment' && $type !== 'requirement') {
+                $comment = $comments[$log->reference_id] ?? null;
+
+                if ($comment) {
+                    $history[] = [
+                        'type' => 'calling_comment',
+                        'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'comment' => $comment,
                             'replies' => collect($replies[$comment->id] ?? [])->take(3)->values()
@@ -1236,6 +1386,7 @@ class LeadService
                     $history[] = [
                         'type' => 'requirement',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => $requirement
                     ];
                 }
@@ -1246,6 +1397,7 @@ class LeadService
                     $history[] = [
                         'type' => 'lead_created',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'message' => 'Lead created'
                         ]
@@ -1256,6 +1408,7 @@ class LeadService
                     $history[] = [
                         'type' => 'lead_status_updated',
                         'created_at' => $log->created_at,
+                        'user' => $this->historyActor($log),
                         'data' => [
                             'description' => $log->description
                         ]
@@ -1997,5 +2150,21 @@ class LeadService
         } catch (\Exception $e) {
             throw $e;
         }
+    }
+
+    private function historyActor($row): ?array
+    {
+        $userId = $row->user_id ?? $row->created_by ?? null;
+
+        if (empty($userId)) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $userId,
+            'user_name' => $row->user_name ?? null,
+            'role_id' => isset($row->role_id) ? (int) $row->role_id : null,
+            'role_name' => $row->role_name ?? null,
+        ];
     }
 }

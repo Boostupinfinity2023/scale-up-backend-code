@@ -25,10 +25,20 @@ class VisitCommentRequest extends FormRequest
     public function rules()
     {
         return [
-            'source_type' => 'required|in:lead,visit',
+            'source_type' => 'required|in:lead,visit,calling',
             'parent_id' => 'nullable|exists:lead_comments,id',
             'comment' => 'required|string',
+            'followup_date' => 'nullable|date',
+            'followup_time' => 'nullable|string|max:8',
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'followup_date' => $this->filled('followup_date') ? $this->input('followup_date') : null,
+            'followup_time' => $this->filled('followup_time') ? $this->input('followup_time') : null,
+        ]);
     }
 
     /**

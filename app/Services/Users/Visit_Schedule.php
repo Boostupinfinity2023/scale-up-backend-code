@@ -144,23 +144,44 @@ class Visit_Schedule
         DB::beginTransaction();
 
         try {
+            $isCallingDepartment = $this->isCallingDepartmentUser();
+            $sourceType = $data['source_type'];
+
+            if ($isCallingDepartment && in_array($sourceType, ['lead', 'calling'])) {
+                $sourceType = 'calling';
+            }
 
             $comment = LeadComment::create([
-                'source_type' => $data['source_type'], // 'lead' or 'visit'
-                'source_id' => $sourceId,            // lead_id OR visit_id
-                'parent_id' => $data['parent_id'] ?? null, // reply support
+                'source_type' => $sourceType,
+                'source_id' => $sourceId,
+                'parent_id' => $data['parent_id'] ?? null,
                 'comment' => $data['comment'],
+                'followup_date' => !empty($data['followup_date']) ? $data['followup_date'] : null,
+                'followup_time' => !empty($data['followup_time']) ? $data['followup_time'] : null,
                 'added_by' => auth()->id(),
             ]);
 
-            if ($data['source_type'] === 'lead' && !isset($data['parent_id'])) {
+            if (!isset($data['parent_id'])) {
                 $leadLogService = new LeadLogService();
-                $leadLogService->createLog(
-                    $sourceId,
-                    'comment_added',
-                    $comment->id,
-                    auth()->id()
-                );
+
+                if (in_array($sourceType, ['lead', 'calling'])) {
+                    $leadLogService->createLog(
+                        $sourceId,
+                        ($isCallingDepartment || $sourceType === 'calling') ? 'calling_comment' : 'comment_added',
+                        $comment->id,
+                        auth()->id()
+                    );
+                } elseif ($sourceType === 'visit' && $isCallingDepartment) {
+                    $visit = DB::table('visit_schedules')->where('id', $sourceId)->first();
+                    if ($visit && $visit->reference_type === 'lead') {
+                        $leadLogService->createLog(
+                            $visit->reference_id,
+                            'calling_comment',
+                            $comment->id,
+                            auth()->id()
+                        );
+                    }
+                }
             }
             DB::commit();
 
@@ -169,6 +190,19 @@ class Visit_Schedule
             DB::rollBack();
             throw $e;
         }
+    }
+
+    private function isCallingDepartmentUser(): bool
+    {
+        $user = auth()->user();
+        if (!$user || empty($user->role_id)) {
+            return false;
+        }
+
+        return DB::table('usr_roles')
+            ->where('id', $user->role_id)
+            ->where('role_code', 'calling_department')
+            ->exists();
     }
 
     public function createAgentVisit(array $data, $Visit_requirement = true)

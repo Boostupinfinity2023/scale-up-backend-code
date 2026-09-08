@@ -8,6 +8,7 @@ class companyModule extends Model
 {
     protected $table = 'companies';
     protected $fillable = [
+        'cmp_id',
         'owner_name',
         'company_type',
         'email',

@@ -21,6 +21,7 @@ class ActivityListService
 
         $activityType = $filters['activity_type'] ?? $request->activity_type ?? null;
         $search = $filters['search'] ?? $request->search ?? null;
+        $paymentStatus = $filters['payment_status'] ?? $request->payment_status ?? null;
 
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
@@ -65,6 +66,10 @@ class ActivityListService
             $baseQuery->whereDate('a.meeting_date', $meetingDate);
         }
 
+        if (!empty($paymentStatus)) {
+            $baseQuery->where('a.payment_status', $paymentStatus);
+        }
+
         /* ================= TOTAL ================= */
         $total = (clone $baseQuery)
             ->select(DB::raw('COUNT(DISTINCT a.id) as total'))
@@ -82,6 +87,8 @@ class ActivityListService
                 'a.cost',
                 'a.billing_amount',
                 'a.bill_paid_by',
+                'a.payment_status',
+                'a.image',
                 'a.created_at',
                 'u.user_name as created_by',
                 'bp.owner_name as bill_paid_by_name',
@@ -151,8 +158,10 @@ class ActivityListService
                         'billing_amount' => $item->billing_amount,
                         'bill_paid_by' => $item->bill_paid_by,
                         'bill_paid_by_name' => $item->bill_paid_by_name,
+                        'payment_status' => $item->payment_status,
                         'attendees' => $item->attendees,
                         'dealers' => $dealersPreview,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -162,6 +171,7 @@ class ActivityListService
                         'id' => $item->id,
                         'activity_label' => 'Ask The Expert Camp',
                         'attendees' => $item->attendees,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -173,6 +183,7 @@ class ActivityListService
                         'customer_name' => $item->customer_name,
                         'phone' => $item->phone_number,
                         'cost' => $item->cost,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -183,9 +194,14 @@ class ActivityListService
                         'activity_label' => 'GO Green Certificate',
                         'customer_name' => $item->customer_name,
                         'phone' => $item->phone_number,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
+
+                case 'rim_test':
+                case 'weight_test':
+                    return $this->formatTestListItem($item);
 
                 default:
                     return (array) $item;
@@ -238,6 +254,7 @@ class ActivityListService
                 'a.billing_amount',
                 'a.bill_paid_by',
                 'a.bill_paid_by_id',
+                'a.payment_status',
                 'a.gifts_used',
                 'a.gift_quantity',
                 'a.image',
@@ -267,6 +284,8 @@ class ActivityListService
             'expert_camp' => $this->formatExpertCamp($activity),
             'milestone' => $this->formatMilestone($activity),
             'green_certificate' => $this->formatGreenCertificate($activity),
+            'rim_test' => $this->formatTestActivity($activity, 'Rim Test'),
+            'weight_test' => $this->formatTestActivity($activity, 'Weight Test'),
             default => (array) $activity,
         };
 
@@ -303,6 +322,7 @@ class ActivityListService
             'gift_quantity' => $activity->gift_quantity,
             'bill_paid_by' => $activity->bill_paid_by,
             'bill_paid_by_dealer' => $this->billPaidByDealer($activity),
+            'payment_status' => $activity->payment_status,
             'created_by' => $activity->created_by,
             'created_at' => $activity->created_at,
             'image' => $activity->image,
@@ -355,6 +375,58 @@ class ActivityListService
             'created_at' => $activity->created_at,
             'image' => $activity->image,
         ];
+    }
+
+    private function formatTestListItem($item): array
+    {
+        return [
+            'id' => $item->id,
+            'activity_type' => $item->activity_type,
+            'activity_label' => $item->activity_type === 'weight_test' ? 'Weight Test' : 'Rim Test',
+            'customer_name' => $item->customer_name,
+            'phone' => $item->phone_number,
+            'image' => $item->image,
+            'image_url' => $this->imageUrl($item->image),
+            'created_by' => $item->created_by,
+            'created_at' => $item->created_at,
+        ];
+    }
+
+    private function formatTestActivity($activity, string $label): array
+    {
+        return [
+            'id' => $activity->id,
+            'activity_type' => $activity->activity_type,
+            'activity_label' => $label,
+            'customer_name' => $activity->customer_name,
+            'phone' => $activity->phone_number,
+            'image' => $activity->image,
+            'image_url' => $this->imageUrl($activity->image),
+            'created_by' => $activity->created_by,
+            'created_at' => $activity->created_at,
+        ];
+    }
+
+    private function imageUrl(?string $image): ?string
+    {
+        if (blank($image)) {
+            return null;
+        }
+
+        $image = ltrim($image, '/');
+        $parts = explode('/', $image, 2);
+
+        if (count($parts) === 2) {
+            return route('image', [
+                'folderName' => $parts[0],
+                'fileName' => $parts[1],
+            ]);
+        }
+
+        return route('image', [
+            'folderName' => 'activities',
+            'fileName' => $image,
+        ]);
     }
 
     private function customerDetail($activity): array
@@ -430,6 +502,7 @@ class ActivityListService
 
         $activityType = $filters['activity_type'] ?? $request->activity_type ?? null;
         $search = $filters['search'] ?? $request->search ?? null;
+        $paymentStatus = $filters['payment_status'] ?? $request->payment_status ?? null;
 
         /* ================= BASE QUERY ================= */
         $baseQuery = DB::table('activities as a')
@@ -458,6 +531,11 @@ class ActivityListService
                     ->orWhere('a.meeting_title', 'like', "%$search%");
             });
         }
+
+        if (!empty($paymentStatus)) {
+            $baseQuery->where('a.payment_status', $paymentStatus);
+        }
+
         /* ================= TOTAL ================= */
         $total = (clone $baseQuery)
             ->select(DB::raw('COUNT(DISTINCT a.id) as total'))
@@ -474,6 +552,8 @@ class ActivityListService
                 'a.meeting_date',
                 'a.cost',
                 'a.billing_amount',
+                'a.payment_status',
+                'a.image',
                 'a.created_at',
                 'u.user_name as created_by',
 
@@ -497,7 +577,9 @@ class ActivityListService
                         'title' => $item->meeting_title,
                         'date' => $item->meeting_date,
                         'billing_amount' => $item->billing_amount,
+                        'payment_status' => $item->payment_status,
                         'attendees' => $item->attendees,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -507,6 +589,7 @@ class ActivityListService
                         'id' => $item->id,
                         'activity_label' => 'Ask The Expert Camp',
                         'attendees' => $item->attendees,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -518,6 +601,7 @@ class ActivityListService
                         'customer_name' => $item->customer_name,
                         'phone' => $item->phone_number,
                         'cost' => $item->cost,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
@@ -528,9 +612,14 @@ class ActivityListService
                         'activity_label' => 'GO Green Certificate',
                         'customer_name' => $item->customer_name,
                         'phone' => $item->phone_number,
+                        'image' => $item->image,
                         'created_by' => $item->created_by,
                         'created_at' => $item->created_at
                     ];
+
+                case 'rim_test':
+                case 'weight_test':
+                    return $this->formatTestListItem($item);
 
                 default:
                     return (array) $item;
