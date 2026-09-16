@@ -28,7 +28,9 @@ class Activity extends Model
         'gifts_used',
         'gift_quantity',
         'image',
-        'created_by'
+        'created_by',
+        'customer_role',
+        'district',
     ];
 
     /* ================= RELATIONS ================= */

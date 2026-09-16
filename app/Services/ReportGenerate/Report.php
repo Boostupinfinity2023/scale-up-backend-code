@@ -14,6 +14,7 @@ use App\Services\ReportGenerate\Exports\CompaniesExportReport;
 use App\Services\ReportGenerate\Exports\VisitExportReport;
 use App\Services\ReportGenerate\Exports\ExpenseExportReport;
 use App\Services\ReportGenerate\Exports\ActivityExportReport;
+use App\Services\ReportGenerate\Exports\OrderExportReport;
 
 class Report
 {
@@ -68,6 +69,7 @@ class Report
                 'companies_reports' => (new CompaniesExportReport($this->progressCallback))->export($handle, $filters),
                 'visit_report' => (new VisitExportReport($this->progressCallback))->export($handle, $filters),
                 'activity_report' => (new ActivityExportReport($this->progressCallback))->export($handle, $filters),
+                'order_report' => (new OrderExportReport($this->progressCallback))->export($handle, $filters),
                 default => throw new \Exception('Unsupported report'),
             };
 
@@ -148,6 +150,7 @@ class Report
                 'companies_reports' => (new CompaniesExportReport($this->progressCallback))->export($handle, $filters),
                 'visit_report' => (new VisitExportReport($this->progressCallback))->export($handle, $filters),
                 'activity_report' => (new ActivityExportReport($this->progressCallback))->export($handle, $filters),
+                'order_report' => (new OrderExportReport($this->progressCallback))->export($handle, $filters),
                 default => abort(400, 'Unsupported report'),
             };
 
@@ -173,6 +176,7 @@ class Report
             'companies_reports' => (new CompaniesExportReport())->getCount($filters),
             'visit_report' => (new VisitExportReport())->getCount($filters),
             'activity_report' => (new ActivityExportReport())->getCount($filters),
+            'order_report' => (new OrderExportReport())->getCount($filters),
             default => 0,
         };
     }

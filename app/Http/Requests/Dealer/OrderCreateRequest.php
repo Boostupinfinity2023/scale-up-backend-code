@@ -11,7 +11,6 @@ class OrderCreateRequest extends FormRequest
 {
     use ApiResponse;
 
-
     public function authorize(): bool
     {
         return true;
@@ -20,16 +19,16 @@ class OrderCreateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            "dealer_id" => "required|integer",
-            "date" => "required|date",
-            "time" => "required|string",
-            "deal_quantity" => "required|string",
-            "deal_unit" => "required|string",
-            "expected_date" => "required|date",
-            "remarks" => "nullable|string",
-
+            "dealer_id"              => "required|integer",
+            "expected_date"          => "required|date",
+            "remarks"                => "nullable|string",
+            "sections"               => "required|array|min:1",
+            "sections.*.section"     => "required|string",
+            "sections.*.quantity"    => "required|numeric|min:0",
+            "sections.*.unit"        => "required|string",
         ];
     }
+
     protected function failedValidation(Validator $validator)
     {
         throw new HttpResponseException(

@@ -130,6 +130,19 @@ class VisitExportReport
                 END AS customer_name
             "),
 
+                DB::raw("
+                CASE 
+                    WHEN visit_schedules.reference_type = 'lead'
+                        THEN leads.phone_number
+
+                    WHEN visit_schedules.reference_type 
+                        IN ('Dealer','Architect','Mason')
+                        THEN companies.phone
+
+                    ELSE NULL
+                END AS customer_phone
+            "),
+
                 'visit_schedules_status.status_name as visit_status',
                 'users.user_name as assigned_person_name',
                 'users.email as assigned_person_email',
@@ -166,6 +179,8 @@ class VisitExportReport
             'Reference ID',
             'Reference Type',
             'Customer Name',
+            'Customer Phone',
+            'Visit Mode',
             'Visit Type',
             'Priority',
             'Assigned Person',
@@ -185,13 +200,19 @@ class VisitExportReport
 
                 foreach ($rows as $row) {
 
+                    $visitMode = !empty($row->visit_mode)
+                        ? (strtolower($row->visit_mode) === 'online' ? 'Online' : (in_array(strtolower($row->visit_mode), ['visit', 'offline']) ? 'Offline' : ucfirst($row->visit_mode)))
+                        : 'N/A';
+
                     fputcsv($handle, [
                         $sr++,
                         $row->id,
                         $row->location,
                         $row->reference_id,
                         $row->reference_type,
-                        $row->customer_name,
+                        $row->customer_name ?? 'N/A',
+                        $row->customer_phone ?? 'N/A',
+                        $visitMode,
                         $row->visit_type,
                         $row->priority,
                         $row->assigned_person_name,

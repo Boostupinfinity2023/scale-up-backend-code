@@ -30,7 +30,7 @@ class LeadCreateRequest extends FormRequest
 
             // Customer Details
             'customer_name' => 'required|string|max:255',
-            'phone_number' => 'required|string|max:20',
+            'phone_number' => 'required|string|max:20|unique:leads,phone_number',
             'email' => 'nullable|email|max:255',
             'address' => 'required|string',
 

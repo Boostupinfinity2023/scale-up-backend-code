@@ -130,7 +130,8 @@ class SettingController
                 'leave_report',
                 'companies_reports',
                 'visit_report',
-                'activity_report'
+                'activity_report',
+                'order_report'
             ];
 
             // Support both GET and POST

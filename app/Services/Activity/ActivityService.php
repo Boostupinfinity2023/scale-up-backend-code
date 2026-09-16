@@ -28,6 +28,13 @@ class ActivityService
             } elseif (empty($data['payment_status'])) {
                 $data['payment_status'] = 'pending';
             }
+
+            /* ===== customer_role & district: only for specific activity types ===== */
+            $roleDistrictTypes = ['rim_test', 'weight_test', 'milestone', 'green_certificate'];
+            if (!in_array($data['activity_type'] ?? null, $roleDistrictTypes, true)) {
+                $data['customer_role'] = null;
+                $data['district']      = null;
+            }
             /* ================= IMAGE ================= */
 
             if (isset($image) && !empty($image)) {

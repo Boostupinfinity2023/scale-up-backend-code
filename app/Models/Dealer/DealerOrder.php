@@ -13,17 +13,18 @@ class DealerOrder extends Model
 
     protected $fillable = [
         "dealer_id",
-        "date",
-        "time",
-        "deal_quantity",
-        "deal_unit",
         "expected_date",
         "remarks",
         "created_by",
     ];
 
+    public function sections()
+    {
+        return $this->hasMany(OrderSectionQuantity::class, 'order_id');
+    }
+
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(\App\Models\User::class);
     }
 }

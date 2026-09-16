@@ -199,6 +199,29 @@ class LeadService
 
                 DB::raw("COALESCE(c.owner_name, rc.owner_name) as assigned_dealer_name"),
                 DB::raw("COALESCE(c.phone, rc.phone) as assigned_dealer_phone"),
+
+                // CALLING STATUS
+                // pending   = no calling record exists for this lead
+                // upcoming  = a calling record exists AND a future followup_date exists
+                // done      = calling record exists but no future followup_date
+                DB::raw("
+                    CASE
+                        WHEN NOT EXISTS (
+                            SELECT 1 FROM lead_comments lc_cs
+                            WHERE lc_cs.source_id = leads.id
+                              AND lc_cs.source_type = 'calling'
+                              AND lc_cs.parent_id IS NULL
+                        ) THEN 'pending'
+                        WHEN EXISTS (
+                            SELECT 1 FROM lead_comments lc_cs
+                            WHERE lc_cs.source_id = leads.id
+                              AND lc_cs.source_type = 'calling'
+                              AND lc_cs.followup_date IS NOT NULL
+                              AND lc_cs.followup_date >= CURDATE()
+                        ) THEN 'upcoming'
+                        ELSE 'done'
+                    END as calling_status
+                "),
             ]);
 
         $query = UserHierarchy::applyUserScope(
@@ -246,28 +269,47 @@ class LeadService
             ]);
         }
 
-        if (!empty($filters['calling_status']) && in_array($filters['calling_status'], ['done', 'pending'], true)) {
-            $monthStart = now()->startOfMonth()->toDateTimeString();
-            $monthEnd = now()->endOfMonth()->toDateTimeString();
+        if (!empty($filters['calling_status']) && in_array($filters['calling_status'], ['pending', 'done', 'upcoming'], true)) {
             $telecallerId = $filters['telecaller_id'] ?? null;
 
-            $callingExists = function ($q) use ($monthStart, $monthEnd, $telecallerId) {
+            // Sub-query: any calling record exists for this lead
+            $hasCall = function ($q) use ($telecallerId) {
                 $q->select(DB::raw(1))
                     ->from('lead_comments as cc')
                     ->whereColumn('cc.source_id', 'leads.id')
                     ->where('cc.source_type', 'calling')
-                    ->whereNull('cc.parent_id')
-                    ->whereBetween('cc.created_at', [$monthStart, $monthEnd]);
+                    ->whereNull('cc.parent_id');
 
                 if (!empty($telecallerId)) {
                     $q->where('cc.added_by', $telecallerId);
                 }
             };
 
-            if ($filters['calling_status'] === 'done') {
-                $query->whereExists($callingExists);
+            // Sub-query: a future followup_date exists for this lead
+            $hasFutureFollowup = function ($q) use ($telecallerId) {
+                $q->select(DB::raw(1))
+                    ->from('lead_comments as cc')
+                    ->whereColumn('cc.source_id', 'leads.id')
+                    ->where('cc.source_type', 'calling')
+                    ->whereNotNull('cc.followup_date')
+                    ->whereRaw('cc.followup_date >= CURDATE()');
+
+                if (!empty($telecallerId)) {
+                    $q->where('cc.added_by', $telecallerId);
+                }
+            };
+
+            if ($filters['calling_status'] === 'pending') {
+                // No call at all
+                $query->whereNotExists($hasCall);
+            } elseif ($filters['calling_status'] === 'upcoming') {
+                // Has call AND has a future follow-up
+                $query->whereExists($hasCall)
+                      ->whereExists($hasFutureFollowup);
             } else {
-                $query->whereNotExists($callingExists);
+                // done: has call but NO future follow-up
+                $query->whereExists($hasCall)
+                      ->whereNotExists($hasFutureFollowup);
             }
         }
 
@@ -1465,6 +1507,12 @@ class LeadService
             ->where('lead_id', $leadId)
             ->select('lead_images.*', 'users.user_name as uploaded_by_name')
             ->get();
+
+        $responseData->total_callings = DB::table('lead_comments')
+            ->where('source_id', $leadId)
+            ->where('source_type', 'calling')
+            ->whereNull('parent_id')
+            ->count();
 
         // $responseData->lead_history = $this->getLeadHistory($leadId);
 
