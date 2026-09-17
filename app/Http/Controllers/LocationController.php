@@ -21,7 +21,7 @@ class LocationController extends Controller
 
         try {
             UserLocation::create([
-                'user_id' => $request->user_id,
+                'user_id' => auth()->id() ?? $request->user_id,
                 'latitude' => $request->latitude,
                 'longitude' => $request->longitude,
                 'created_at' => $request->filled('created_at')

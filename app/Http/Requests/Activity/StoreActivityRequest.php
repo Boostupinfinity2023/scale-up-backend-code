@@ -28,6 +28,8 @@ class StoreActivityRequest extends FormRequest
             // Consumer
             'customer_name' => 'required_if:activity_type,rim_test,weight_test|nullable|string|max:255',
             'phone_number' => 'required_if:activity_type,rim_test,weight_test|nullable|string|max:20',
+            'customer_role' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:255',
             'address' => 'nullable|string',
             'city' => 'nullable|string',
             'state' => 'nullable|string',
@@ -60,8 +62,8 @@ class StoreActivityRequest extends FormRequest
             'attendees.*.phone' => 'nullable|string',
 
             'created_by' => 'nullable|exists:users,id',
-            // Image
-            'image' => 'nullable|string'
+            // Image — required for rim/weight test
+            'image' => 'required_if:activity_type,rim_test,weight_test|nullable|string',
         ];
     }
 
