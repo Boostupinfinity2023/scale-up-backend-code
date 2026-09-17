@@ -80,6 +80,7 @@ class AttendanceService
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
             'clock_out' => 'nullable|date',
+            'clockOut_address' => 'nullable|string|max:1000',
         ]);
 
         $attendance = $this->module::where('id', $action_id)
@@ -94,8 +95,10 @@ class AttendanceService
             throw new \Exception("You have already clocked out.");
         }
 
-
-        $locationInformation = $this->location_infomation();
+        $clockOutAddress = !empty($data['clockOut_address'])
+            ? trim($data['clockOut_address'])
+            : ($this->location_infomation()['address'] ?? null);
+        // $locationInformation = $this->location_infomation();
         $updated = $attendance->update([
             // 'clockOut' => now(),
             'clockOut' => !empty($data['clock_out'])
@@ -103,7 +106,8 @@ class AttendanceService
                 : now(),
             'clockOut_latitude' => $data['latitude'],
             'clockOut_longitude' => $data['longitude'],
-            'clockOut_address' => $locationInformation['address']
+            // 'clockOut_address' => $locationInformation['address']
+            'clockOut_address' => $clockOutAddress,
         ]);
 
         if (!$updated) {
@@ -121,7 +125,8 @@ class AttendanceService
         $data = request()->validate([
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-            'work_mode' => 'required|string|in:home,away,office',
+            'work_mode' => 'required|string|in:home,away,office,manual',
+            'clockIn_address' => 'required_if:work_mode,manual|nullable|string|max:1000',
         ]);
 
         $active = $this->module::where('usr_id', $user_id)
@@ -132,7 +137,10 @@ class AttendanceService
             throw new \Exception("You are already clocked in.");
         }
 
-        $locationInformation = $this->location_infomation();
+        // $locationInformation = $this->location_infomation();
+        $clockInAddress = $data['work_mode'] === 'manual'
+            ? trim($data['clockIn_address'] ?? '')
+            : ($this->location_infomation()['address'] ?? null);
 
         $attendance = $this->module::create([
             'usr_id' => $user_id,
@@ -140,7 +148,8 @@ class AttendanceService
             'work_mode' => $data['work_mode'],
             'clockIn_latitude' => $data['latitude'],
             'clockIn_longitude' => $data['longitude'],
-            'clockIn_address' => $locationInformation['address'] ?? null,
+            // 'clockIn_address' => $locationInformation['address'] ?? null,
+            'clockIn_address' => $clockInAddress,
         ]);
 
         return [

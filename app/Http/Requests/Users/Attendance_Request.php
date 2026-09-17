@@ -20,10 +20,12 @@ class Attendance_Request extends FormRequest
     {
         return [
             "action_id" => "sometimes|integer",
-            'work_mode' => 'sometimes|string|in:home,away',
+            'work_mode' => 'sometimes|string|in:home,away,manual',
             "latitude" => "required|string|between:-90,90",
             "longitude" => "required|string|between:-180,180",
             "clock_out" => "sometimes|date",
+            "clockIn_address" => "sometimes|string|max:1000",
+            "clockOut_address" => "sometimes|string|max:1000",
         ];
 
     }

@@ -23,7 +23,7 @@ class CompanyService
         DB::beginTransaction();
         try {
             $data['ip_address'] = request()->ip();
-            $data['dob'] = Carbon::now()->toDateString();
+            $data['dob'] = Carbon::parse('1970-01-01')->toDateString();
             if (array_key_exists('cmp_id', $data) && blank($data['cmp_id'])) {
                 $data['cmp_id'] = null;
             }
@@ -49,7 +49,7 @@ class CompanyService
         DB::beginTransaction();
         try {
             $data['ip_address'] = request()->ip();
-            $data['dob'] = Carbon::now()->toDateString();
+            $data['dob'] = Carbon::parse('1970-01-01')->toDateString();
             //  Create company
             $insertCompany = companyModule::create($data);
 
