@@ -10,6 +10,7 @@ use App\Services\Lead\LeadLogService;
 use App\Services\Visit\VisitNotification;
 use App\Services\Location\VisitLocationService;
 use App\Services\Visit\VisitImageServices;
+use App\Services\Notification\NotificationService;
 
 class Visit_Schedule
 {
@@ -183,6 +184,34 @@ class Visit_Schedule
                     }
                 }
             }
+
+            // Store follow-up notification when a followup date is set
+            if (!empty($comment->followup_date)) {
+                $followupDateTime = $comment->followup_date;
+                if (!empty($comment->followup_time)) {
+                    $followupDateTime .= ' ' . $comment->followup_time;
+                }
+
+                // Resolve the lead's agent_id based on the comment source type
+                $agentId = null;
+                if (in_array($comment->source_type, ['lead', 'calling'])) {
+                    $agentId = DB::table('leads')->where('id', $sourceId)->value('agent_id');
+                }
+
+                if ($agentId) {
+                    $notificationService = new NotificationService();
+                    $notificationService->notify(
+                        $agentId,
+                        'Follow-up Reminder',
+                        'You have a follow-up scheduled on ' . $followupDateTime,
+                        'followup',
+                        'lead_comments',
+                        $comment->id,
+                        'normal'
+                    );
+                }
+            }
+
             DB::commit();
 
             return $comment;

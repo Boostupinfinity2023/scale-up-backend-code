@@ -22,6 +22,7 @@ class Notificationlist
         if ($all || $type === 'revisit')      $sections['revisit_reminders']  = $this->getVisits($userId, $dateFrom, $dateTo, 'revisit', $page, $perPage);
         if ($all || $type === 'workplan')     $sections['work_plan']          = $this->getWorkplans($userId, $dateFrom, $dateTo, $page, $perPage);
         if ($all || $type === 'announcement') $sections['announcements']      = $this->getAnnouncements($userId, $dateFrom, $dateTo, $page, $perPage);
+        if ($all || $type === 'followup')     $sections['followups']          = $this->getFollowups($userId, $dateFrom, $dateTo, $page, $perPage);
 
         return $sections;
     }
@@ -241,6 +242,71 @@ class Notificationlist
                     : null,
                 'time_label'      => $announcement?->start_at
                     ? Carbon::parse($announcement->start_at)->format('h:i A')
+                    : null,
+            ];
+        });
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    // ─────────────────────────────────────────
+    // FOLLOWUPS
+    // notifications table → notifiable_type = 'lead_comments', type = 'followup'
+    // ─────────────────────────────────────────
+    private function getFollowups(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
+    {
+        $query = Notification::with('type')
+            ->where('usr_id', $userId)
+            ->where('notifiable_type', 'lead_comments')
+            ->whereHas('type', fn($q) => $q->where('type', 'followup'))
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
+
+        $total   = $query->count();
+        $items   = $query->forPage($page, $perPage)->get();
+        $hasMore = ($page * $perPage) < $total;
+
+        $items = $items->map(function ($notification) {
+            $comment = DB::table('lead_comments')->where('id', $notification->notifiable_id)->first();
+
+            // Resolve lead name & phone from the comment's source
+            $leadName  = null;
+            $leadPhone = null;
+
+            if ($comment) {
+                if (in_array($comment->source_type, ['lead', 'calling'])) {
+                    $lead      = DB::table('leads')->where('id', $comment->source_id)->first();
+                    $leadName  = $lead?->customer_name;
+                    $leadPhone = $lead?->phone_number;
+                } elseif ($comment->source_type === 'visit') {
+                    $visit = DB::table('visit_schedules')->where('id', $comment->source_id)->first();
+                    if ($visit && $visit->reference_type === 'lead') {
+                        $lead      = DB::table('leads')->where('id', $visit->reference_id)->first();
+                        $leadName  = $lead?->customer_name;
+                        $leadPhone = $lead?->phone_number;
+                    }
+                }
+            }
+
+            return [
+                'notification_id' => $notification->id,
+                'title'           => $notification->title,
+                'message'         => $notification->message,
+                'is_read'         => $notification->is_read,
+                'read_at'         => $notification->read_at,
+                'priority'        => $notification->priority,
+                'created_at'      => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
+                // Comment details
+                'comment'         => $comment?->comment,
+                'source_type'     => $comment?->source_type,
+                'lead_name'       => $leadName,
+                'lead_phone'      => $leadPhone,
+                'followup_date'   => $comment?->followup_date
+                    ? Carbon::parse($comment->followup_date)->format('d-m-Y')
+                    : null,
+                'followup_time'   => $comment?->followup_time
+                    ? Carbon::parse($comment->followup_time)->format('h:i A')
                     : null,
             ];
         });
