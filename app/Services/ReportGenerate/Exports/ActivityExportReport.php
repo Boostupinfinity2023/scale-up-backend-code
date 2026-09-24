@@ -62,6 +62,14 @@ class ActivityExportReport
                 fn($q) => $q->where('a.payment_status', $filters['payment_status'])
             )
             ->when(
+                !empty($filters['from_date']),
+                fn($q) => $q->whereDate('a.created_at', '>=', $filters['from_date'])
+            )
+            ->when(
+                !empty($filters['to_date']),
+                fn($q) => $q->whereDate('a.created_at', '<=', $filters['to_date'])
+            )
+            ->when(
                 !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to']),
                 function ($q) use ($filters) {
                     $from = $filters['dateRange']['from'];

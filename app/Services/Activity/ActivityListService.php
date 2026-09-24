@@ -70,6 +70,14 @@ class ActivityListService
             $baseQuery->where('a.payment_status', $paymentStatus);
         }
 
+        if (!empty($filters['from_date'])) {
+            $baseQuery->whereDate('a.created_at', '>=', $filters['from_date']);
+        }
+
+        if (!empty($filters['to_date'])) {
+            $baseQuery->whereDate('a.created_at', '<=', $filters['to_date']);
+        }
+
         /* ================= TOTAL ================= */
         $total = (clone $baseQuery)
             ->select(DB::raw('COUNT(DISTINCT a.id) as total'))

@@ -301,10 +301,12 @@ class LeadExportReport
                     $sourceName = $row->source_company_name
                         ?? ($row->lead_source_type === 'Self' ? 'Self' : 'N/A');
 
-                    $callingRemarks = $row->latest_calling_remark ?? 'N/A';
+                    $callingRemarks = $this->stripHtml($row->latest_calling_remark ?? 'N/A');
 
-                    $regularComment = $row->latest_regular_comment
-                        ?? (!empty($row->remarks) ? $row->remarks : 'N/A');
+                    $regularComment = $this->stripHtml(
+                        $row->latest_regular_comment
+                        ?? (!empty($row->remarks) ? $row->remarks : 'N/A')
+                    );
 
                     $assignedDealerCode = $row->assigned_company_code
                         ?? $row->assigned_company_code_id
@@ -334,7 +336,7 @@ class LeadExportReport
                         $row->client_interest,
                         $callingRemarks,
                         $regularComment,
-                        $latestActivity,
+                        $this->stripHtml($latestActivity),
                         $row->created_by_name,
                         $this->resolveRole($row->created_by_role),
                         $row->created_by_name,
@@ -381,6 +383,18 @@ class LeadExportReport
             default:
                 return 'N/A';
         }
+    }
+
+    private function stripHtml(?string $text): string
+    {
+        if (empty($text)) {
+            return 'N/A';
+        }
+        // Decode HTML entities, strip tags, collapse whitespace
+        $text = html_entity_decode($text, ENT_QUOTES, 'UTF-8');
+        $text = strip_tags($text);
+        $text = preg_replace('/\s+/', ' ', $text);
+        return trim($text);
     }
 
     private function resolveRole($roleId): string

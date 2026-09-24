@@ -18,14 +18,20 @@ class SettingsetRateRequest extends FormRequest
     public function rules()
     {
         $rules = [
-            'chargePerKm' => 'required|numeric|min:0',
-            'description' => 'required|string|min:2',
+            'rates' => 'required|array|min:1',
+            'rates.*.state' => 'required|string',
+            'rates.*.role_id' => 'required|integer',
+            'rates.*.chargePerKm' => 'required|numeric|min:0',
+            'rates.*.description' => 'sometimes|string',
         ];
         
         if ($this->isMethod('put') || $this->isMethod('patch')) {
             $rules = [
-                'chargePerKm' => 'sometimes|numeric|min:0',
-                'description' => 'sometimes|string|min:2',
+                'rates' => 'required|array|min:1',
+                'rates.*.state' => 'required|string',
+                'rates.*.role_id' => 'required|integer',
+                'rates.*.chargePerKm' => 'required|numeric|min:0',
+                'rates.*.description' => 'sometimes|string',
             ];
         }
         return $rules;

@@ -18,16 +18,32 @@ class SettingService
     public function store($data = [])
     {
         try {
-            $data['create_by'] = auth()->user()->id;
-            $record = $this->module->create($data);
+            $userId = auth()->id() ?? 1;
+            
+            if (!isset($data['rates']) || !is_array($data['rates'])) {
+                throw new \Exception("Rates data is missing or invalid.");
+            }
+            
+            $createdRecords = [];
+            foreach ($data['rates'] as $rate) {
+                $recordData = [
+                    'entries_type' => 'km',
+                    'amount' => $rate['chargePerKm'],
+                    'state' => $rate['state'],
+                    'role_id' => $rate['role_id'],
+                    'create_by' => $userId,
+                ];
+                if (isset($rate['description'])) {
+                    $recordData['description'] = $rate['description'];
+                }
+                
+                $createdRecords[] = $this->module->create($recordData);
+            }
+
             return [
                 "success" => true,
-                "message" => "Rate add successfully.",
-                "details" => [
-                    "rate_id" => $record->id,
-                    "entries_type" => $record->entries_type,
-                    "amount" => $record->amount,
-                ]
+                "message" => "Rates added successfully.",
+                "details" => $createdRecords
             ];
         } catch (\Exception $e) {
             throw $e;
@@ -37,24 +53,38 @@ class SettingService
     public function setKmupdate($data = [])
     {
         try {
-            $record = $this->module->where('entries_type','km');
-            $dataReponse = $record->first();
-            if (!$record) {
-                throw new \Exception("Rate not found.");
+            if (!isset($data['rates']) || !is_array($data['rates'])) {
+                throw new \Exception("Rates data is missing or invalid.");
             }
-            $updateData = [];
-            if (array_key_exists('description', $data)) {
-                $updateData['description'] = $data['description'];
+            
+            $userId = auth()->id() ?? 1;
+            $updatedRecords = [];
+            
+            foreach ($data['rates'] as $rate) {
+                $updateData = [
+                    'amount' => $rate['chargePerKm'],
+                    'create_by' => $userId,
+                ];
+                if (isset($rate['description'])) {
+                    $updateData['description'] = $rate['description'];
+                }
+                
+                $record = $this->module->updateOrCreate(
+                    [
+                        'entries_type' => 'km',
+                        'state' => $rate['state'],
+                        'role_id' => $rate['role_id'],
+                    ],
+                    $updateData
+                );
+                
+                $updatedRecords[] = $record;
             }
-    
-            if (array_key_exists('chargePerKm', $data)) {
-                $updateData['amount'] = $data['chargePerKm'];
-            }
-            $record->update($updateData);
+            
             return [
                 "success" => true,
-                'data'   => $dataReponse,
-                "message" => "Rate updated successfully."
+                'data'   => $updatedRecords,
+                "message" => "Rates updated successfully."
             ];
     
         } catch (\Exception $e) {
@@ -64,11 +94,11 @@ class SettingService
     
     public function getchargePerKm()
     {
-        $record = $this->module->where('entries_type','km')->first();
+        $records = $this->module->where('entries_type','km')->get();
         return [
             "success" => true,
-            'data'   => $record,
-            "message" => "Rate fetch successfully."
+            'data'   => $records,
+            "message" => "Rates fetched successfully."
         ];
     }
 

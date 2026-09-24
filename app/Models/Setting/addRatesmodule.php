@@ -14,11 +14,14 @@ class addRatesmodule extends Model
         'entries_type',
         'amount',
         'create_by',
+        'state',
+        'role_id',
     ];
 
     protected $casts = [
         'entries_type' => 'string',
-        'amount' => 'integer',
+        'amount' => 'float',
         'create_by' => 'integer',
+        'role_id' => 'integer',
     ];
 }
