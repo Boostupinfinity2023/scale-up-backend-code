@@ -43,7 +43,9 @@ class LeadRequest extends FormRequest
         $isUpdate = in_array($this->method(), ['PUT', 'PATCH']);
         return [
             'customer_name' => $isUpdate ? 'sometimes|string|min:2|max:50' : 'required|string|min:2|max:50',
-            'phone_number' => $isUpdate ? 'sometimes|string|min:8|max:15' : 'required|string|min:8|max:15',
+            'phone_number' => $isUpdate
+                ? 'sometimes|string|min:8|max:15'
+                : 'required|string|min:8|max:15|unique:leads,phone_number',
             'email' => $isUpdate ? 'nullable|email|max:255' : 'nullable|email|max:255',
             'address' => 'required|string|min:2|max:500',
 
@@ -55,8 +57,12 @@ class LeadRequest extends FormRequest
             'interaction_type' => 'required|in:Visit,Online',
 
             'stage_of_construction' => 'sometimes|string',
-            'estimated_construction_area' => 'nullable|numeric|min:0',
-            'cement_brand' => 'nullable|string|max:255',
+            'estimated_construction_area' => $isUpdate
+                ? 'nullable|numeric|min:0'
+                : 'required|numeric|min:0',
+            'cement_brand' => $isUpdate
+                ? 'nullable|string|max:255'
+                : 'required|string|max:255',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:hot,warm,cold',
             'latitude' => 'nullable|numeric',
@@ -98,6 +104,14 @@ class LeadRequest extends FormRequest
             'image.*' => 'string|max:255',
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'phone_number.unique' => 'Lead already exist with this Phone number',
+        ];
+    }
+
     /**
      * Handle a failed validation attempt.
      *

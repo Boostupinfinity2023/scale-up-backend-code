@@ -13,6 +13,7 @@ Route::prefix('v1')
         Route::post('/users/create', [UserController::class, 'create']);
         Route::put('/users/update/{id}', [UserController::class, 'update']);
         Route::put('/users/status/{id}', [UserController::class, 'updateStatus']);
+        Route::put('/users/reset-device/{id}', [UserController::class, 'resetRegisteredDevice']);
         Route::delete('/users/delete/{id}', [UserController::class, 'delete']);
         Route::post('/documents/reupload', [UserController::class, 'reupload']);
 

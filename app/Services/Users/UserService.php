@@ -76,6 +76,7 @@ class UserService
                 'email' => 'users.email',
                 'device_name' => 'users.device_name',
                 'device_id' => 'users.device_id',
+                'registered_device_id' => 'users.registered_device_id',
                 'role_id' => 'users.role_id',
                 'country' => 'users.country',
                 'state' => 'users.state',
@@ -160,6 +161,7 @@ class UserService
                     'users.email',
                     'users.device_name',
                     'users.device_id',
+                    'users.registered_device_id',
                     'users.role_id',
                     'users.parent_user_id',
                     'users.country',
@@ -221,6 +223,19 @@ class UserService
             'message' => $status === 'active'
                 ? 'User activated successfully.'
                 : 'User deactivated successfully.',
+        ];
+    }
+
+    public function resetRegisteredDevice($id)
+    {
+        $user = $this->repo->resetRegisteredDevice((int) $id);
+
+        return [
+            'data' => [
+                'id' => $user->id,
+                'registered_device_id' => $user->registered_device_id,
+            ],
+            'message' => 'Registered device reset successfully.',
         ];
     }
 

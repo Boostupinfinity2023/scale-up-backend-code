@@ -19,6 +19,7 @@ class LoginService
         "id",
         "device_name",
         "device_id",
+        "registered_device_id",
         "password",
         'role_id',
         "last_modification_ip",
@@ -129,11 +130,39 @@ class LoginService
         // Check account status
         $this->checkAccountStatus($userData->status);
 
+        $this->bindRegisteredDevice($userData);
+
         // Store user data for later use
         $this->userData = $userData;
 
         // Generate JWT token and return response
         return $this->generateToken($userData->id, 1296000);
+    }
+
+    /**
+     * Lock a mobile account to the phone that signs in.
+     * An empty registered_device_id means the next login may bind a new phone.
+     */
+    protected function bindRegisteredDevice(object $userData): void
+    {
+        $deviceId = trim((string) request()->header('X-Device-Id', ''));
+        if ($deviceId === '') {
+            throw new Exception('Device id is required.', 422);
+        }
+
+        $registered = trim((string) ($userData->registered_device_id ?? ''));
+        if ($registered !== '' && !hash_equals($registered, $deviceId)) {
+            throw new Exception(
+                'This account is locked to another device. Contact admin to reset the device.',
+                403
+            );
+        }
+
+        if ($registered === '') {
+            DB::table('users')
+                ->where('id', $userData->id)
+                ->update(['registered_device_id' => $deviceId]);
+        }
     }
 
     /**

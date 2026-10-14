@@ -13,6 +13,7 @@ class User extends Model
         'email',
         'device_name',
         'device_id',
+        'registered_device_id',
         'password',
         'role_id',
         'parent_user_id',

@@ -80,6 +80,20 @@ class UserController extends Controller
         }
     }
 
+    public function resetRegisteredDevice($id)
+    {
+        try {
+            $user = $this->service->resetRegisteredDevice($id);
+            return $this->successResponse(
+                $user['data'] ?? [],
+                $user['message'] ?? 'Registered device reset successfully.',
+                200
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
     public function updateStatus(UpdateUserStatusRequest $req, $id)
     {
         try {
