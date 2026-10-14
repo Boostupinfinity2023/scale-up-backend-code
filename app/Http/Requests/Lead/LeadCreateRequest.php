@@ -43,8 +43,8 @@ class LeadCreateRequest extends FormRequest
 
             // Construction Details
             'stage_of_construction' => 'required|string',
-            'estimated_construction_area' => 'nullable|numeric|min:0',
-            'cement_brand' => 'nullable|string|max:255',
+            'estimated_construction_area' => 'required|numeric|min:0',
+            'cement_brand' => 'required|string|max:255',
             'lead_status' => 'required|in:open,won,lost',
             'client_interest' => 'required|in:hot,warm,cold',
 
@@ -80,6 +80,14 @@ class LeadCreateRequest extends FormRequest
             'image.*' => 'string|max:255',
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'phone_number.unique' => 'Lead already exist with this Phone number',
+        ];
+    }
+
     /**
      * Handle a failed validation attempt.
      *

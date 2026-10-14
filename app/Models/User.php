@@ -24,6 +24,7 @@ class User extends Authenticatable
         'email',
         'device_name',
         'device_id',
+        'registered_device_id',
         'password',
         'role_id',
         'last_modification_ip',

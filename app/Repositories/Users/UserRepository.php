@@ -23,6 +23,7 @@ class UserRepository
                     "users.email",
                     "users.device_name",
                     "users.device_id",
+                    "users.registered_device_id",
                     "users.role_id",
                     "users.country",
                     "users.state",
@@ -318,6 +319,16 @@ class UserRepository
                 ->where('user_id', $userId)
                 ->update(['is_expired' => 'Y']);
         }
+
+        return $user->fresh();
+    }
+
+    public function resetRegisteredDevice(int $userId)
+    {
+        $user = User::findOrFail($userId);
+        $user->registered_device_id = null;
+        $user->last_modification_ip = request()->ip();
+        $user->save();
 
         return $user->fresh();
     }

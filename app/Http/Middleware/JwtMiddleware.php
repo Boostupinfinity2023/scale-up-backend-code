@@ -27,10 +27,34 @@ class JwtMiddleware
         try {
             $jwt = app(JwtService::class)->validateToken($token);
             $userId = $jwt->auth_id ?? $jwt->sub ?? null;
+            $user = null;
             if ($userId) {
                 $user = User::find($userId);
                 Auth::login($user);
             }
+
+            if ($user && str_starts_with($request->path(), 'api/v2/')) {
+                $deviceId = trim((string) $request->header('X-Device-Id', ''));
+                $registered = trim((string) ($user->registered_device_id ?? ''));
+                $matches = $deviceId !== ''
+                    && $registered !== ''
+                    && hash_equals($registered, $deviceId);
+
+                if (!$matches) {
+                    $message = $registered === ''
+                        ? 'Your device was reset. Please log in again.'
+                        : 'This account is locked to another device. Contact admin to reset the device.';
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => $message,
+                        'data' => [],
+                        'code' => 401,
+                        'errors' => [],
+                    ], 401);
+                }
+            }
+
             $request->attributes->set('jwt_user', $jwt);
         } catch (Exception $e) {
             return response()->json([
