@@ -27,6 +27,7 @@ class UserRepository
                     "users.role_id",
                     "users.country",
                     "users.state",
+                    "users.zone",
                     "users.pin",
                     "users.address",
                     "usr_roles.role_name"
@@ -73,6 +74,10 @@ class UserRepository
 
             if (array_key_exists('joining_date', $data) && blank($data['joining_date'])) {
                 $data['joining_date'] = null;
+            }
+
+            if (array_key_exists('zone', $data) && blank($data['zone'])) {
+                $data['zone'] = null;
             }
 
             $data['last_modification_ip'] = request()->ip();
@@ -175,6 +180,7 @@ class UserRepository
                 'parent_user_id',
                 'country',
                 'state',
+                'zone',
                 'city',
                 'pin',
                 'address',
@@ -187,6 +193,10 @@ class UserRepository
 
             if (array_key_exists('joining_date', $userData) && blank($userData['joining_date'])) {
                 $userData['joining_date'] = null;
+            }
+
+            if (array_key_exists('zone', $userData) && blank($userData['zone'])) {
+                $userData['zone'] = null;
             }
 
             if (!empty($userData)) {

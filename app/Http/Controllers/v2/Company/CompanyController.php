@@ -47,4 +47,12 @@ class CompanyController extends Controller
             return $this->errorResponse($e->getMessage(), $code);
         }
     }
+
+    public function zoneOptions()
+    {
+        return response()->json([
+            'success' => true,
+            'data' => \App\Enums\UserZone::all(),
+        ]);
+    }
 }

@@ -52,8 +52,12 @@ class ActivityService
             $activity = Activity::create($data);
 
             if (($data['bill_paid_by'] ?? null) === 'self') {
+                $actType = strtolower($data['activity_type'] ?? 'meeting');
+                $expenseType = in_array($actType, ['night', 'meeting', 'milestone', 'other'], true) ? $actType : 'meeting';
+
                 ExpenseModules::create([
                     'title' => 'Meeting',
+                    'type' => $expenseType,
                     'date' => $data['meeting_date'] ?? now()->toDateString(),
                     'time' => now()->format('H:i'),
                     'price' => $data['billing_amount'] ?? 0,

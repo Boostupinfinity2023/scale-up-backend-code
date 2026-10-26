@@ -222,8 +222,10 @@ class table
 
         // FETCH TOTAL BEFORE PAGINATION
         if (!empty($groupBy)) {
-            $countQuery = clone $query;
-            $total = $countQuery->get()->count();
+            // Wrap the grouped query as a subquery and count in DB — avoids loading all rows into PHP
+            $total = DB::table(DB::raw("({$query->toSql()}) as grouped_count"))
+                ->mergeBindings($query)
+                ->count();
         } else {
             $total = $query->count();
         }

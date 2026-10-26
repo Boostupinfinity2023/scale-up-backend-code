@@ -20,6 +20,7 @@ class User extends Model
         'last_modification_ip',
         'country',
         'state',
+        'zone',
         'city',
         'pin',
         'address',

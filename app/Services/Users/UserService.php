@@ -45,6 +45,9 @@ class UserService
             if (!empty($filters['state'])) {
                 $cleanFilters['users.state'] = ['like' => $filters['state']];
             }
+            if (!empty($filters['zone'])) {
+                $cleanFilters['users.zone'] = ['like' => $filters['zone']];
+            }
             if (!empty($filters['role_name'])) {
                 $cleanFilters['usr_roles.role_name'] = ['like' => $filters['role_name']];
             }
@@ -80,6 +83,7 @@ class UserService
                 'role_id' => 'users.role_id',
                 'country' => 'users.country',
                 'state' => 'users.state',
+                'zone' => 'users.zone',
                 'city' => 'users.city',
                 'pin' => 'users.pin',
                 'address' => 'users.address',
@@ -156,22 +160,6 @@ class UserService
                 'filters' => $cleanFilters,
                 'group_by' => [
                     'users.id',
-                    'users.user_name',
-                    'users.contact_number',
-                    'users.email',
-                    'users.device_name',
-                    'users.device_id',
-                    'users.registered_device_id',
-                    'users.role_id',
-                    'users.parent_user_id',
-                    'users.country',
-                    'users.state',
-                    'users.city',
-                    'users.pin',
-                    'users.address',
-                    'users.status',
-                    'users.created_at',
-                    'users.joining_date'
                 ],
                 'custom_query' => function ($query) {
                     return UserHierarchy::applyUserScope(

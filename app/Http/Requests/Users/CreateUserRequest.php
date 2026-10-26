@@ -4,6 +4,8 @@ namespace App\Http\Requests\Users;
 
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Validation\Rule;
+use App\Enums\UserZone;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use App\Traits\ApiResponse;
 
@@ -34,6 +36,24 @@ class CreateUserRequest extends FormRequest
             'parent_user_id' => 'sometimes|nullable|numeric',
             'country' => 'required|string',
             'state' => 'required|string',
+            'zone' => [
+                Rule::requiredIf(function () {
+                    return UserZone::isZoneRequiredForState($this->input('state'));
+                }),
+                'nullable',
+                'string',
+                'max:100',
+                function ($attribute, $value, $fail) {
+                    $state = $this->input('state');
+                    $allowedZones = UserZone::getZonesForState($state);
+
+                    if ($allowedZones !== null && !blank($value)) {
+                        if (!in_array($value, $allowedZones, true)) {
+                            $fail("The selected {$attribute} is invalid for {$state}. Allowed options: " . implode(', ', $allowedZones) . '.');
+                        }
+                    }
+                },
+            ],
             'city' => 'required|string',
             'pin' => 'required|numeric|digits_between:4,10',
             'address' => 'required|string|max:500',
@@ -55,6 +75,14 @@ class CreateUserRequest extends FormRequest
             "user_documents.pancard" => 'sometimes|nullable|string',
             "user_documents.bank_passbook" => 'sometimes|nullable|string',
             "user_documents.driving_license" => 'sometimes|nullable|string'
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'zone.required' => 'Zone is required for Punjab and Himachal Pradesh.',
+            'zone.required_if' => 'Zone is required for Punjab and Himachal Pradesh.',
         ];
     }
 

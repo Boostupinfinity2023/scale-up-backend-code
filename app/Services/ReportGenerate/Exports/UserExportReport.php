@@ -37,6 +37,12 @@ class UserExportReport
             )
 
             ->when(
+                !empty($filters['zone']),
+                fn($q) =>
+                $q->where('users.zone', 'like', '%' . trim($filters['zone']) . '%')
+            )
+
+            ->when(
                 !empty($filters['role_name']),
                 fn($q) =>
                 $q->where('usr_roles.role_name', 'like', '%' . trim($filters['role_name']) . '%')
@@ -123,6 +129,7 @@ class UserExportReport
             'Status',
             'Country',
             'State',
+            'Zone',
             'City',
             'Pin',
             'Address',
@@ -160,6 +167,7 @@ class UserExportReport
                         $row->status,
                         $row->country,
                         $row->state,
+                        $row->zone,
                         $row->city,
                         $row->pin,
                         $row->address,

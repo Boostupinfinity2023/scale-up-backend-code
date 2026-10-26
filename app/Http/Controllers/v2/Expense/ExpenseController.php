@@ -35,6 +35,34 @@ class ExpenseController extends Controller
             throw $e;
         }
     }
+
+    public function list_main(Request $request)
+    {
+        try {
+            $result = $this->ExpenseService->list_main();
+            if (($result['status'] ?? null) === 'error') {
+                return $this->errorResponse($result['message'] ?? 'Error', 400);
+            }
+            $meta = $result['meta'] ?? [];
+            if (!empty($result['summary'])) {
+                $meta['summary'] = $result['summary'];
+            }
+            return $this->successResponse(
+                $result['data'] ?? [],
+                $result['message'] ?? 'Main expense list fetched successfully',
+                200,
+                $meta,
+                $result['summary'] ?? []
+            );
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function listMain(Request $request)
+    {
+        return $this->list_main($request);
+    }
     
     
     public function create(ExpenseRequest $request)

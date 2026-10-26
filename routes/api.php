@@ -61,8 +61,10 @@ Route::prefix('v1')
          * 
          **/
         Route::match(['get', 'post'], '/company', [CompanyController::class, 'companyList']);
+        Route::get('/company/zone-options', [CompanyController::class, 'zoneOptions']);
         Route::post('/company/create', [CompanyController::class, 'createCompany']);
         Route::put('/company/update/{company_id}', [CompanyController::class, 'updateCompany']);
+        Route::put('/company/status', [CompanyController::class, 'updateStatus']);
         Route::put('/company/status/{company_id}', [CompanyController::class, 'updateStatus']);
         Route::post('/company/export', [CompanyController::class, 'exportCompanyData']);
         Route::match(['post', 'get'], '/company/view/{company_id}', [CompanyController::class, 'index']);
@@ -112,6 +114,7 @@ Route::prefix('v1')
         Route::match(['get', 'post'], '/users/visits', [\App\Http\Controllers\Users\UserController::class, 'visit_list']);
         Route::put('/users/visits/update/{visit_id}', [\App\Http\Controllers\Users\UserController::class, 'store_visit_activity']);
 
+        Route::get('/users/zone-options', [\App\Http\Controllers\Users\UserController::class, 'zoneOptions']);
         Route::get('/users/{userId}', [\App\Http\Controllers\Users\UserController::class, 'user_information']);
         /**
          *

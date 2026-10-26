@@ -9,6 +9,7 @@ Route::prefix('v1')
     ->middleware(JwtMiddleware::class)
     ->group(function () {
 
+        Route::get('/users/zone-options', [UserController::class, 'zoneOptions']);
         Route::match(['get', 'post'], '/users', [UserController::class, 'index']);
         Route::post('/users/create', [UserController::class, 'create']);
         Route::put('/users/update/{id}', [UserController::class, 'update']);

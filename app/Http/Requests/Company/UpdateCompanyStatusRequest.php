@@ -18,9 +18,16 @@ class UpdateCompanyStatusRequest extends FormRequest
 
     public function rules()
     {
-        return [
+        $rules = [
             'status' => 'required|in:active,inactive',
         ];
+
+        if ($this->has('ids')) {
+            $rules['ids'] = 'required|array|min:1';
+            $rules['ids.*'] = 'integer|min:1';
+        }
+
+        return $rules;
     }
 
     protected function failedValidation(Validator $validator)

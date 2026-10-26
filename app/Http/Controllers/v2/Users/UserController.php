@@ -366,4 +366,13 @@ class UserController extends Controller
         ];
         return $this->successResponse($result, 'Attendance stats fetched successfully', 200);
     }
+
+    public function zoneOptions()
+    {
+        return $this->successResponse(
+            \App\Enums\UserZone::all(),
+            'Zone options retrieved successfully.',
+            200
+        );
+    }
 }

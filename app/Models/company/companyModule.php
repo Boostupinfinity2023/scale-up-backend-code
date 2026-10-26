@@ -18,6 +18,7 @@ class companyModule extends Model
         'gst_number',
         'city',
         'state',
+        'zone',
         'pincode',
         'ip_address',
         'dob',

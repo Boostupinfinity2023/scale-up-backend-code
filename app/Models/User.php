@@ -28,6 +28,15 @@ class User extends Authenticatable
         'password',
         'role_id',
         'last_modification_ip',
+        'country',
+        'state',
+        'zone',
+        'city',
+        'pin',
+        'address',
+        'status',
+        'joining_date',
+        'create_by',
     ];
 
     /**

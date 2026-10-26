@@ -65,10 +65,18 @@ class CompanyController extends Controller
         }
     }
 
-    public function updateStatus($company_id, \App\Http\Requests\Company\UpdateCompanyStatusRequest $request)
+    public function updateStatus(\App\Http\Requests\Company\UpdateCompanyStatusRequest $request, $company_id = null)
     {
         try {
-            $result = $this->companyService->updateStatus($company_id, $request->validated()['status']);
+            $validated = $request->validated();
+            $companyIds = $request->input('ids');
+
+            if (!empty($companyIds)) {
+                $result = $this->companyService->updateStatus($companyIds, $validated['status']);
+            } else {
+                $result = $this->companyService->updateStatus($company_id, $validated['status']);
+            }
+
             return $this->successResponse(
                 $result['data'],
                 $result['message'],
@@ -161,5 +169,13 @@ class CompanyController extends Controller
         } catch (\Exception $e) {
             return $this->errorResponse($e->getMessage(), 500);
         }
+    }
+
+    public function zoneOptions()
+    {
+        return response()->json([
+            'success' => true,
+            'data' => \App\Enums\UserZone::all(),
+        ]);
     }
 }

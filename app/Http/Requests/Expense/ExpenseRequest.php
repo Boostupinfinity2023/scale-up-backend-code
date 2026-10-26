@@ -22,6 +22,7 @@ class ExpenseRequest extends FormRequest
 
         return [
             'title'       => $isUpdate ? 'sometimes|string|max:255' : 'required|string|max:255',
+            'type'        => 'nullable|string|in:night,meeting,milestone,other',
             'date'        => $isUpdate ? 'sometimes|date'           : 'required|date',
             'time'        => 'nullable|date_format:H:i',
 

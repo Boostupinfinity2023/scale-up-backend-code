@@ -12,6 +12,7 @@ class ExpenseModules extends Model
 
     protected $fillable = [
         'title',
+        'type',
         'date',
         'time',
         'price',

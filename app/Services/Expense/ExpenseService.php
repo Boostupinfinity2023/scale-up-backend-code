@@ -8,9 +8,401 @@ use Illuminate\Support\Facades\DB;
 use App\Services\Media\MediaService;
 use Exception;
 use App\Repositories\KPI\kpi;
+use Carbon\Carbon;
 
 class ExpenseService
 {
+    public function list_main()
+    {
+        try {
+            $allInput = request()->all();
+            $filters = request()->input('filter') ?? $allInput['filter'] ?? $allInput;
+
+            // 1. User filter is required: without user data not show
+            $userId = $filters['user'] ?? $filters['user_id'] ?? request()->input('user') ?? request()->input('user_id');
+
+            if (empty($userId)) {
+                return [
+                    'status' => 'success',
+                    'message' => 'User filter is required. Please select a user to view expense records.',
+                    'data' => [],
+                    'meta' => [
+                        'user_required' => true,
+                        'total' => 0,
+                    ],
+                    'summary' => [
+                        'total_km' => 0,
+                        'total_travel_cost' => 0,
+                        'total_meeting_expense' => 0,
+                        'total_milestone_expense' => 0,
+                        'total_misc_expense' => 0,
+                        'total_night_stay' => 0,
+                        'total_claim' => 0,
+                    ]
+                ];
+            }
+
+            // Verify user exists and apply user hierarchy scope
+            $userQuery = DB::table('users')->where('id', $userId);
+            if (auth()->check()) {
+                $userQuery = UserHierarchy::applyUserScope($userQuery, 'users');
+            }
+            $user = $userQuery->first();
+
+            if (!$user) {
+                return [
+                    'status' => 'error',
+                    'message' => 'User not found or access denied.',
+                    'data' => [],
+                ];
+            }
+
+            // 2. Date filter: By default current month date range show
+            $dateRange = $filters['dateRange'] ?? null;
+            $rawFrom = $dateRange['from'] ?? $filters['from'] ?? request()->get('from') ?? null;
+            $rawTo = $dateRange['to'] ?? $filters['to'] ?? request()->get('to') ?? null;
+
+            $now = Carbon::now();
+            $dateFrom = $rawFrom ? Carbon::parse($rawFrom)->startOfDay() : $now->copy()->startOfMonth()->startOfDay();
+            $dateTo = $rawTo ? Carbon::parse($rawTo)->endOfDay() : $now->copy()->endOfMonth()->endOfDay();
+
+            if ($dateFrom->gt($dateTo)) {
+                $temp = $dateFrom;
+                $dateFrom = $dateTo->copy()->startOfDay();
+                $dateTo = $temp->copy()->endOfDay();
+            }
+
+            $dateFromStr = $dateFrom->toDateString();
+            $dateToStr = $dateTo->toDateString();
+
+            // 7. Rate per KM (₹): rate come from set_rates according to user state and role
+            $ratePerKm = 0.0;
+            $userState = trim($user->state ?? '');
+            $userRoleId = $user->role_id ?? null;
+
+            if (!empty($userState) && !empty($userRoleId)) {
+                $rateRecord = DB::table('set_rates')
+                    ->where('entries_type', 'km')
+                    ->whereRaw('LOWER(TRIM(state)) = ?', [strtolower($userState)])
+                    ->where('role_id', $userRoleId)
+                    ->first();
+                if ($rateRecord) {
+                    $ratePerKm = (float) $rateRecord->amount;
+                }
+            }
+
+            if ($ratePerKm == 0.0 && !empty($userRoleId)) {
+                $fallbackRate = DB::table('set_rates')
+                    ->where('entries_type', 'km')
+                    ->where('role_id', $userRoleId)
+                    ->first();
+                if ($fallbackRate) {
+                    $ratePerKm = (float) $fallbackRate->amount;
+                }
+            }
+
+            // Prefetch Attendance records for user in date range
+            $attendances = DB::table('attendance_sheet')
+                ->where('usr_id', $userId)
+                ->whereBetween('clockIn', [$dateFromStr . ' 00:00:00', $dateToStr . ' 23:59:59'])
+                ->orderBy('clockIn')
+                ->get();
+
+            $attendanceByDate = [];
+            foreach ($attendances as $att) {
+                $d = Carbon::parse($att->clockIn)->toDateString();
+                if (!isset($attendanceByDate[$d])) {
+                    $attendanceByDate[$d] = [];
+                }
+                $attendanceByDate[$d][] = $att;
+            }
+
+            // Prefetch Expenses for user in date range
+            $expenses = DB::table('cmp_expense')
+                ->where('add_by', $userId)
+                ->where(function ($query) use ($dateFromStr, $dateToStr) {
+                    $query->whereBetween('date', [$dateFromStr, $dateToStr])
+                        ->orWhere(function ($q) use ($dateFromStr, $dateToStr) {
+                            $q->whereNull('date')
+                                ->whereBetween('created_at', [$dateFromStr . ' 00:00:00', $dateToStr . ' 23:59:59']);
+                        });
+                })
+                ->get();
+
+            $expensesByDate = [];
+            foreach ($expenses as $exp) {
+                $d = $exp->date ?: Carbon::parse($exp->created_at)->toDateString();
+                if (!isset($expensesByDate[$d])) {
+                    $expensesByDate[$d] = [];
+                }
+                $expensesByDate[$d][] = $exp;
+            }
+
+            // Prefetch User Locations for user in date range
+            $locations = DB::table('user_locations')
+                ->where('user_id', (string) $userId)
+                ->whereBetween('created_at', [$dateFromStr . ' 00:00:00', $dateToStr . ' 23:59:59'])
+                ->orderBy('created_at')
+                ->get(['latitude', 'longitude', 'created_at']);
+
+            $locationsByDate = [];
+            foreach ($locations as $loc) {
+                $d = Carbon::parse($loc->created_at)->toDateString();
+                if (!isset($locationsByDate[$d])) {
+                    $locationsByDate[$d] = [];
+                }
+                $locationsByDate[$d][] = $loc;
+            }
+
+            $rows = [];
+            $grandKm = 0.0;
+            $grandTravelCost = 0.0;
+            $grandMeeting = 0.0;
+            $grandMilestone = 0.0;
+            $grandMisc = 0.0;
+            $grandNight = 0.0;
+            $grandClaim = 0.0;
+
+            $cursor = $dateFrom->copy();
+            while ($cursor->lte($dateTo)) {
+                $currDate = $cursor->toDateString();
+
+                // Attendance info
+                $dayAtts = $attendanceByDate[$currDate] ?? [];
+                $firstAtt = !empty($dayAtts) ? $dayAtts[0] : null;
+                $lastAtt = !empty($dayAtts) ? end($dayAtts) : null;
+
+                $clockIn = $firstAtt ? Carbon::parse($firstAtt->clockIn)->format('h:i A') : null;
+                $clockOut = ($lastAtt && $lastAtt->clockOut) ? Carbon::parse($lastAtt->clockOut)->format('h:i A') : null;
+                $travelType = $firstAtt ? ($firstAtt->work_mode ?? '-') : '-';
+
+                // KM Covered
+                $dayLocs = $locationsByDate[$currDate] ?? [];
+                $kmCovered = 0.0;
+                if (!empty($dayLocs) && !empty($dayAtts)) {
+                    $validPoints = [];
+                    foreach ($dayLocs as $pt) {
+                        $capturedAt = Carbon::parse($pt->created_at);
+                        foreach ($dayAtts as $shift) {
+                            $shiftStart = Carbon::parse($shift->clockIn);
+                            $shiftEnd = $shift->clockOut ? Carbon::parse($shift->clockOut) : Carbon::parse($currDate . ' 23:59:59');
+                            if ($capturedAt->betweenIncluded($shiftStart, $shiftEnd)) {
+                                $validPoints[] = $pt;
+                                break;
+                            }
+                        }
+                    }
+                    $kmCovered = $this->calculateTravelDistanceKm($validPoints);
+                } elseif (!empty($dayLocs)) {
+                    $kmCovered = $this->calculateTravelDistanceKm($dayLocs);
+                }
+
+                $travelCost = round($kmCovered * $ratePerKm, 2);
+
+                // Expenses for this date
+                $dayExps = $expensesByDate[$currDate] ?? [];
+                $meetingExpense = 0.0;
+                $milestoneExpense = 0.0;
+                $miscExpense = 0.0;
+                $nightStay = 0.0;
+                $otherRemarks = [];
+                $otherExpensesList = [];
+                $statuses = [];
+
+                foreach ($dayExps as $exp) {
+                    $price = (float) ($exp->price ?? 0);
+                    $type = strtolower((string) ($exp->type ?? 'other'));
+                    $title = strtolower((string) ($exp->title ?? ''));
+
+                    if ($type === 'meeting' || (empty($exp->type) && str_contains($title, 'meeting'))) {
+                        $meetingExpense += $price;
+                    } elseif ($type === 'milestone' || (empty($exp->type) && str_contains($title, 'milestone'))) {
+                        $milestoneExpense += $price;
+                    } elseif ($type === 'night' || (empty($exp->type) && str_contains($title, 'night'))) {
+                        $nightStay += $price;
+                    } else {
+                        // Other / Misc Expense: remark will be title and price
+                        $miscExpense += $price;
+                        $rawTitle = !empty($exp->title) ? trim($exp->title) : (!empty($exp->description) ? trim($exp->description) : 'Other Expense');
+                        $otherRemarks[] = "{$rawTitle} (₹{$price})";
+                        $otherExpensesList[] = [
+                            'id' => $exp->id ?? null,
+                            'title' => $rawTitle,
+                            'price' => $price,
+                            'description' => $exp->description ?? null,
+                        ];
+                    }
+
+                    if (!empty($exp->status)) {
+                        $statuses[] = trim($exp->status);
+                    }
+                }
+
+                $meetingExpense = round($meetingExpense, 2);
+                $milestoneExpense = round($milestoneExpense, 2);
+                $miscExpense = round($miscExpense, 2);
+                $nightStay = round($nightStay, 2);
+
+                // 13. Total Claim: total of all expense of date
+                $totalClaim = round($travelCost + $meetingExpense + $milestoneExpense + $miscExpense + $nightStay, 2);
+
+                // 14. Remarks: title and price of other expenses
+                $remarks = !empty($otherRemarks) ? implode(', ', $otherRemarks) : null;
+
+                // 15. Approval Status
+                $uniqueStatuses = array_values(array_unique($statuses));
+                if (!empty($uniqueStatuses)) {
+                    $lowerStatuses = array_map('strtolower', $uniqueStatuses);
+                    if (in_array('pending', $lowerStatuses, true) || in_array('recent', $lowerStatuses, true)) {
+                        $approvalStatus = 'Pending';
+                    } elseif (count($uniqueStatuses) === 1) {
+                        $approvalStatus = ucfirst($uniqueStatuses[0]);
+                    } else {
+                        $approvalStatus = implode(', ', array_map('ucfirst', $uniqueStatuses));
+                    }
+                } else {
+                    $approvalStatus = $totalClaim > 0 ? 'Pending' : '-';
+                }
+
+                $rows[] = [
+                    'user_name'         => $user->user_name,
+                    'date'              => $currDate,
+                    'clock_in'          => $clockIn,
+                    'clock_out'         => $clockOut,
+                    'travel_type'       => $travelType,
+                    'km_covered'        => $kmCovered,
+                    'rate_per_km'       => $ratePerKm,
+                    'travel_cost'       => $travelCost,
+                    'meeting_expense'   => $meetingExpense,
+                    'milestone_expense' => $milestoneExpense,
+                    'misc_expense'      => $miscExpense,
+                    'night_stay'        => $nightStay,
+                    'total_claim'       => $totalClaim,
+                    'remarks'           => $remarks,
+                    'other_expenses'    => $otherExpensesList,
+                    'approval_status'   => $approvalStatus,
+                ];
+
+                $grandKm += $kmCovered;
+                $grandTravelCost += $travelCost;
+                $grandMeeting += $meetingExpense;
+                $grandMilestone += $milestoneExpense;
+                $grandMisc += $miscExpense;
+                $grandNight += $nightStay;
+                $grandClaim += $totalClaim;
+
+                $cursor->addDay();
+            }
+
+            // Sort order: default 'asc', support 'desc'
+            $sortOrder = strtolower($filters['order'] ?? request()->get('order', 'asc'));
+            if ($sortOrder === 'desc') {
+                $rows = array_reverse($rows);
+            }
+
+            $totalRows = count($rows);
+            $limit = (int) ($filters['limit'] ?? request()->get('limit', 0));
+            $activePage = (int) ($filters['page'] ?? request()->get('page', 1));
+
+            if ($limit > 0) {
+                $pages = (int) ceil($totalRows / $limit);
+                $pagedData = array_slice($rows, ($activePage - 1) * $limit, $limit);
+            } else {
+                $pages = 1;
+                $pagedData = $rows;
+            }
+
+            return [
+                'status' => 'success',
+                'message' => 'Main expense list fetched successfully.',
+                'data' => $pagedData,
+                'meta' => [
+                    'total' => $totalRows,
+                    'active_page' => $activePage,
+                    'limit' => $limit > 0 ? $limit : $totalRows,
+                    'pages' => $pages,
+                    'date_from' => $dateFromStr,
+                    'date_to' => $dateToStr,
+                    'user_id' => (int) $userId,
+                    'user_name' => $user->user_name,
+                    'state' => $user->state,
+                    'role_id' => (int) $user->role_id,
+                    'rate_per_km' => $ratePerKm,
+                ],
+                'summary' => [
+                    'total_km' => round($grandKm, 2),
+                    'total_travel_cost' => round($grandTravelCost, 2),
+                    'total_meeting_expense' => round($grandMeeting, 2),
+                    'total_milestone_expense' => round($grandMilestone, 2),
+                    'total_misc_expense' => round($grandMisc, 2),
+                    'total_night_stay' => round($grandNight, 2),
+                    'total_claim' => round($grandClaim, 2),
+                ],
+            ];
+        } catch (Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function listMain()
+    {
+        return $this->list_main();
+    }
+
+    private function calculateTravelDistanceKm(array $points): float
+    {
+        $minMeters = 50;
+        $maxSpeedKmh = 130;
+        $totalMeters = 0.0;
+        $previous = null;
+
+        foreach ($points as $point) {
+            $lat = (float) $point->latitude;
+            $lng = (float) $point->longitude;
+            if (!is_finite($lat) || !is_finite($lng) || ($lat == 0.0 && $lng == 0.0)) {
+                continue;
+            }
+
+            $capturedAt = Carbon::parse($point->created_at);
+            if ($previous === null) {
+                $previous = ['lat' => $lat, 'lng' => $lng, 'at' => $capturedAt];
+                continue;
+            }
+
+            $meters = $this->haversineDistanceKm($previous['lat'], $previous['lng'], $lat, $lng) * 1000;
+            $seconds = $capturedAt->getTimestamp() - $previous['at']->getTimestamp();
+
+            if ($meters < $minMeters) {
+                continue;
+            }
+
+            $speedKmh = $seconds > 0 ? ($meters / 1000) / ($seconds / 3600) : INF;
+            if ($speedKmh > $maxSpeedKmh) {
+                continue;
+            }
+
+            $totalMeters += $meters;
+            $previous = ['lat' => $lat, 'lng' => $lng, 'at' => $capturedAt];
+        }
+
+        return round($totalMeters / 1000, 2);
+    }
+
+    private function haversineDistanceKm(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadiusKm = 6371;
+
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2))
+            * sin($dLon / 2) * sin($dLon / 2);
+        $c = 2 * atan2(sqrt($a), sqrt(1 - $a));
+
+        return $earthRadiusKm * $c;
+    }
+
     public function index()
     {
         try {

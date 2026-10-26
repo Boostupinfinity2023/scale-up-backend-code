@@ -20,19 +20,29 @@ class CompanyService
      */
     public function createCompany(array $data)
     {
+        $companies = $this->normalizeCompanyPayload($data);
+
         DB::beginTransaction();
         try {
-            $data['ip_address'] = request()->ip();
-            $data['dob'] = Carbon::parse('1970-01-01')->toDateString();
-            if (array_key_exists('cmp_id', $data) && blank($data['cmp_id'])) {
-                $data['cmp_id'] = null;
+            $createdCompanies = [];
+
+            foreach ($companies as $companyData) {
+                $companyData['ip_address'] = request()->ip();
+                $companyData['dob'] = Carbon::parse('1970-01-01')->toDateString();
+
+                if (array_key_exists('cmp_id', $companyData) && blank($companyData['cmp_id'])) {
+                    $companyData['cmp_id'] = null;
+                }
+
+                $createdCompanies[] = companyModule::create($companyData);
             }
-            $insertCompany = companyModule::create($data);
+
             DB::commit();
+
             return [
                 'status' => 'success',
-                'message' => 'Company created successfully.',
-                'data' => $insertCompany
+                'message' => count($createdCompanies) > 1 ? 'Companies created successfully.' : 'Company created successfully.',
+                'data' => $createdCompanies
             ];
         } catch (Exception $e) {
             DB::rollBack();
@@ -42,6 +52,19 @@ class CompanyService
                 'error' => $e->getMessage()
             ];
         }
+    }
+
+    private function normalizeCompanyPayload(array $data): array
+    {
+        if (isset($data['companies']) && is_array($data['companies'])) {
+            return $data['companies'];
+        }
+
+        if (array_is_list($data) && !empty($data)) {
+            return $data;
+        }
+
+        return [$data];
     }
 
     public function createCompanyApp(array $data)
@@ -107,27 +130,42 @@ class CompanyService
 
     public function updateStatus($company_id, $status)
     {
-        $company = companyModule::find($company_id);
+        $companyIds = is_array($company_id) ? $company_id : [$company_id];
+        $companyIds = array_values(array_filter(array_map('intval', $companyIds)));
 
-        if (!$company) {
+        if (empty($companyIds)) {
             throw new Exception('Company not found', 404);
         }
 
-        $company->status = $status;
-        $company->ip_address = request()->ip();
-        $company->save();
+        $companies = companyModule::whereIn('id', $companyIds)->get();
 
-        return [
-            'status' => 'success',
-            'message' => $status === 'active'
-                ? 'Company activated successfully.'
-                : 'Company deactivated successfully.',
-            'data' => [
+        if ($companies->isEmpty()) {
+            throw new Exception('Company not found', 404);
+        }
+
+        $updatedCompanies = [];
+
+        foreach ($companies as $company) {
+            $company->status = $status;
+            $company->ip_address = request()->ip();
+            $company->save();
+
+            $updatedCompanies[] = [
                 'id' => $company->id,
                 'owner_name' => $company->owner_name,
                 'company_type' => $company->company_type,
                 'status' => $company->status,
-            ],
+            ];
+        }
+
+        $message = $status === 'active'
+            ? (count($updatedCompanies) > 1 ? 'Companies activated successfully.' : 'Company activated successfully.')
+            : (count($updatedCompanies) > 1 ? 'Companies deactivated successfully.' : 'Company deactivated successfully.');
+
+        return [
+            'status' => 'success',
+            'message' => $message,
+            'data' => $updatedCompanies,
         ];
     }
 
@@ -142,6 +180,7 @@ class CompanyService
                 'companies.phone' => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
                 'companies.email' => !empty($filters['email']) ? ['like' => $filters['email']] : null,
                 'companies.state' => !empty($filters['state']) ? ['like' => $filters['state']] : null,
+                'companies.zone' => !empty($filters['zone']) ? $filters['zone'] : null,
                 'companies.status' => !empty($filters['status']) ? $filters['status'] : null,
             ], function ($value) {
                 if ($value === null || $value === '') {
