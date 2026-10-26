@@ -15,6 +15,7 @@ class DealerOrder extends Model
         "dealer_id",
         "expected_date",
         "remarks",
+        "delivery_status",
         "created_by",
     ];
 

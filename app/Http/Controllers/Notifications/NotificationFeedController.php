@@ -18,7 +18,7 @@ class NotificationFeedController extends Controller
         $request->validate([
             'date_from' => 'nullable|date_format:Y-m-d',
             'date_to'   => 'nullable|date_format:Y-m-d|after_or_equal:date_from',
-            'type'      => 'nullable|in:birthday,visit,revisit,workplan,announcement',
+            'type'      => 'nullable|in:birthday,visit,revisit,workplan,announcement,followup,delivery',
             'page'      => 'nullable|integer|min:1',
             'per_page'  => 'nullable|integer|min:1|max:50',
         ]);
