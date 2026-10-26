@@ -32,6 +32,7 @@ class AnnouncementService
         // Create announcement
         $announcement = Announcement::create([
             'title' => $data['title'],
+            'type' => $data['type'],
             'message' => $data['message'],
             'file_path' => $filePath,
             'file_name' => $fileName,
@@ -68,7 +69,7 @@ class AnnouncementService
 
                         $this->notificationService->notify(
                             userId: $newUserId,
-                            title: 'New Announcement',
+                            title: $this->announcementTitle($announcement->type),
                             message: $announcement->title,
                             type: NotificationTypeEnum::ANNOUNCEMENT_CREATED,
                             notifiableType: 'announcements',
@@ -95,7 +96,7 @@ class AnnouncementService
 
                         $this->notificationService->notify(
                             userId: $userId,
-                            title: 'New Announcement',
+                            title: $this->announcementTitle($announcement->type),
                             message: $announcement->title,
                             type: NotificationTypeEnum::ANNOUNCEMENT_CREATED,
                             notifiableType: 'announcements',
@@ -116,6 +117,16 @@ class AnnouncementService
         ];
     }
 
+
+    private function announcementTitle(?string $type): string
+    {
+        return match ($type) {
+            'scheme' => 'New Scheme',
+            'discount' => 'New Discount',
+            'rcp' => 'New RCP',
+            default => 'New Announcement',
+        };
+    }
 
     public function list($request)
     {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Dealer\OrderCreateRequest;
 use App\Models\Dealer\DealerOrder;
 use App\Models\Dealer\OrderSectionQuantity;
+use App\Services\Notification\DueNotificationService;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,10 +52,11 @@ class OrderController extends Controller
 
             // Create the main order record
             $order = DealerOrder::create([
-                'dealer_id'     => $request->dealer_id,
-                'expected_date' => $request->expected_date,
-                'remarks'       => $request->remarks,
-                'created_by'    => auth()->id(),
+                'dealer_id'       => $request->dealer_id,
+                'expected_date'   => $request->expected_date,
+                'remarks'         => $request->remarks,
+                'delivery_status' => 'pending',
+                'created_by'      => auth()->id(),
             ]);
 
             // Insert each section into order_section_quantities
@@ -85,5 +87,36 @@ class OrderController extends Controller
             DB::rollBack();
             throw $th;
         }
+    }
+
+    public function updateDeliveryStatus(Request $request, $id, DueNotificationService $notifications)
+    {
+        $validated = $request->validate([
+            'delivery_status' => 'required|in:pending,dispatched,partially_dispatched,completed',
+        ]);
+
+        $order = DealerOrder::find($id);
+        if (!$order) {
+            return $this->errorResponse('Order not found.', 404);
+        }
+
+        $labels = [
+            'pending' => 'Order pending',
+            'dispatched' => 'Order dispatched',
+            'partially_dispatched' => 'Partially dispatched',
+            'completed' => 'Delivery completed',
+        ];
+
+        $nextStatus = $validated['delivery_status'];
+        if (($order->delivery_status ?: 'pending') === $nextStatus) {
+            return $this->successResponse($order, 'Delivery status is already ' . $labels[$nextStatus]);
+        }
+
+        $order->delivery_status = $nextStatus;
+        $order->save();
+
+        $notifications->notifyDeliveryStatus($order, $labels[$nextStatus]);
+
+        return $this->successResponse($order, 'Delivery status updated');
     }
 }

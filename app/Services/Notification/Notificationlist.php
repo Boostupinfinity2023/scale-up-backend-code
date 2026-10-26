@@ -23,6 +23,7 @@ class Notificationlist
         if ($all || $type === 'workplan')     $sections['work_plan']          = $this->getWorkplans($userId, $dateFrom, $dateTo, $page, $perPage);
         if ($all || $type === 'announcement') $sections['announcements']      = $this->getAnnouncements($userId, $dateFrom, $dateTo, $page, $perPage);
         if ($all || $type === 'followup')     $sections['followups']          = $this->getFollowups($userId, $dateFrom, $dateTo, $page, $perPage);
+        if ($all || $type === 'delivery')     $sections['deliveries']         = $this->getDeliveries($userId, $dateFrom, $dateTo, $page, $perPage);
 
         return $sections;
     }
@@ -224,6 +225,10 @@ class Notificationlist
         $items = $items->map(function ($notification) {
             $announcement = Announcement::find($notification->notifiable_id);
 
+            $body = $announcement?->message
+                ? trim(html_entity_decode(strip_tags($announcement->message)))
+                : $notification->message;
+
             return [
                 'notification_id' => $notification->id,
                 'title'           => $notification->title,
@@ -232,7 +237,9 @@ class Notificationlist
                 'read_at'         => $notification->read_at,
                 'priority'        => $notification->priority,
                 'created_at'      => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
-                // Announcement details
+                'announcement_type' => $announcement?->type,
+                'body'            => $body,
+                'file_name'       => $announcement?->file_name,
                 'file_path'       => $announcement?->file_path
                     ? asset('storage/' . $announcement->file_path)
                     : null,
@@ -308,6 +315,49 @@ class Notificationlist
                 'followup_time'   => $comment?->followup_time
                     ? Carbon::parse($comment->followup_time)->format('h:i A')
                     : null,
+            ];
+        });
+
+        return $this->wrap($items, $total, $page, $perPage, $hasMore);
+    }
+
+    private function getDeliveries(int $userId, string $dateFrom, string $dateTo, int $page, int $perPage): array
+    {
+        $query = Notification::with('type')
+            ->where('usr_id', $userId)
+            ->where('notifiable_type', 'dealer_order')
+            ->whereHas('type', fn ($q) => $q->where('type', 'dealer.delivery'))
+            ->whereDate('created_at', '>=', $dateFrom)
+            ->whereDate('created_at', '<=', $dateTo)
+            ->orderBy('created_at', 'desc');
+
+        $total = $query->count();
+        $items = $query->forPage($page, $perPage)->get();
+        $hasMore = ($page * $perPage) < $total;
+
+        $items = $items->map(function ($notification) {
+            $order = DB::table('dealer_order')
+                ->leftJoin('companies', 'companies.id', '=', 'dealer_order.dealer_id')
+                ->where('dealer_order.id', $notification->notifiable_id)
+                ->first([
+                    'dealer_order.id',
+                    'dealer_order.delivery_status',
+                    'dealer_order.expected_date',
+                    'companies.owner_name as dealer_name',
+                ]);
+
+            return [
+                'notification_id' => $notification->id,
+                'title' => $notification->title,
+                'message' => $notification->message,
+                'is_read' => $notification->is_read,
+                'read_at' => $notification->read_at,
+                'priority' => $notification->priority,
+                'created_at' => Carbon::parse($notification->created_at)->format('d-m-Y h:i A'),
+                'order_id' => $order?->id,
+                'dealer_name' => $order?->dealer_name,
+                'delivery_status' => $order?->delivery_status,
+                'expected_date' => $order?->expected_date,
             ];
         });
 

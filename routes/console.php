@@ -17,3 +17,18 @@ Schedule::command('attendance:expire-disable-auto-checkout')
     ->dailyAt('00:00')
     ->withoutOverlapping()
     ->timezone('Asia/Kolkata');
+
+Schedule::command('expense:add-daily-travel')
+    ->dailyAt('00:05')
+    ->withoutOverlapping()
+    ->timezone('Asia/Kolkata');
+
+Schedule::command('notifications:lead-followups')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->timezone('Asia/Kolkata');
+
+Schedule::command('notifications:pending-orders')
+    ->dailyAt('09:00')
+    ->withoutOverlapping()
+    ->timezone('Asia/Kolkata');

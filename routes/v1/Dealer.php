@@ -9,5 +9,6 @@ Route::prefix('v1')
     ->group(function () {
 
         Route::post('/order/create', [OrderController::class, 'create']);
+        Route::post('/order/delivery-status/{id}', [OrderController::class, 'updateDeliveryStatus']);
         Route::match(['GET', 'POST'], '/order/list', [OrderController::class, 'list']);
     });
