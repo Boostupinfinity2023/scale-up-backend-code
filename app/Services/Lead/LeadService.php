@@ -254,6 +254,10 @@ class LeadService
             $query->where('leads.state', 'like', '%' . $filters['state'] . '%');
         }
 
+        if (!empty($filters['zone'])) {
+            $query->where('u.zone', $filters['zone']);
+        }
+
         if (!empty($filters['client_interest'])) {
             $query->where('leads.client_interest', $filters['client_interest']);
         }

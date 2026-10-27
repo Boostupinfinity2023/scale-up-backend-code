@@ -92,8 +92,8 @@ class ExpenseExportReport
             'Sr No',
             'User Name',
             'Date',
-            'Clock In',
-            'Clock Out',
+            'Clock In Address',
+            'Clock Out Address',
             'Travel Type',
             'KM Covered',
             'Rate per KM (₹)',
@@ -194,8 +194,8 @@ class ExpenseExportReport
                 $firstAtt = !empty($dayAtts) ? $dayAtts[0] : null;
                 $lastAtt = !empty($dayAtts) ? end($dayAtts) : null;
 
-                $clockIn = $firstAtt ? Carbon::parse($firstAtt->clockIn)->format('h:i A') : '-';
-                $clockOut = ($lastAtt && $lastAtt->clockOut) ? Carbon::parse($lastAtt->clockOut)->format('h:i A') : '-';
+                $clockIn  = $firstAtt ? ($firstAtt->clockIn_address ?? '-') : '-';
+                $clockOut = ($lastAtt && $lastAtt->clockOut_address) ? $lastAtt->clockOut_address : '-';
                 $travelType = $firstAtt ? ($firstAtt->work_mode ?? '-') : '-';
 
                 // KM Covered

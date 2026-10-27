@@ -172,8 +172,8 @@ class ExpenseService
                 $firstAtt = !empty($dayAtts) ? $dayAtts[0] : null;
                 $lastAtt = !empty($dayAtts) ? end($dayAtts) : null;
 
-                $clockIn = $firstAtt ? Carbon::parse($firstAtt->clockIn)->format('h:i A') : null;
-                $clockOut = ($lastAtt && $lastAtt->clockOut) ? Carbon::parse($lastAtt->clockOut)->format('h:i A') : null;
+                $clockIn  = $firstAtt ? ($firstAtt->clockIn_address ?? null) : null;
+                $clockOut = ($lastAtt && $lastAtt->clockOut_address) ? $lastAtt->clockOut_address : null;
                 $travelType = $firstAtt ? ($firstAtt->work_mode ?? '-') : '-';
 
                 // KM Covered
@@ -272,8 +272,8 @@ class ExpenseService
                     'user_id'           => $user->id,
                     'user_name'         => $user->user_name,
                     'date'              => $currDate,
-                    'clock_in'          => $clockIn,
-                    'clock_out'         => $clockOut,
+                    'clockIn_address'   => $clockIn,
+                    'clockOut_address'  => $clockOut,
                     'travel_type'       => $travelType,
                     'km_covered'        => $kmCovered,
                     'rate_per_km'       => $ratePerKm,
@@ -564,74 +564,98 @@ class ExpenseService
     public function index()
     {
         try {
-            $filters = request()->post('filter');
+            $allInput = request()->all();
+            // Accept both {"filter": {...}} and flat {"user": ..., "dateRange": ...}
+            $filters = request()->post('filter') ?? $allInput['filter'] ?? $allInput;
 
-            $view = request()->get('view') ??  null;
+            $view = request()->get('view') ?? null;
             if ($view === 'kpi') {
                 return [
-                    'status' => 'success',
+                    'status'  => 'success',
                     'message' => 'expense fetch successfully.',
-                    'data' =>  [],
-                    'meta' =>  [],
-                    'kpi' => (new kpi)->expenses(),
+                    'data'    => [],
+                    'meta'    => [],
+                    'kpi'     => (new kpi)->expenses(),
                 ];
             }
 
-            $cleanFilters = array_filter([
-                'cmp_expense.id'     => $filters['expenseId'] ?? null,
-                'cmp_expense.status' => $filters['status'] ?? null,
-                'cmp_expense.title'  => !empty($filters['title']) ? ['like' => $filters['title']] : null,
-            ], function ($value) {
-                if ($value === null || $value === '') {
-                    return false;
-                }
-                if (is_array($value) && isset($value['like']) && empty($value['like'])) {
-                    return false;
-                }
-                return true;
-            });
+            // ── Build query ──────────────────────────────────────────────────
+            $query = DB::table('cmp_expense')
+                ->leftJoin('users', 'cmp_expense.add_by', '=', 'users.id')
+                ->select(
+                    'cmp_expense.*',
+                    'users.user_name as add_by_name',
+                    'users.email     as add_by_email'
+                );
 
+            // ── Filters ──────────────────────────────────────────────────────
 
-            if (isset($filters['user']) && $filters['user'] != null) {
-                $cleanFilters['cmp_expense.add_by'] = $filters['user'];
+            if (!empty($filters['expenseId'])) {
+                $query->where('cmp_expense.id', $filters['expenseId']);
             }
 
+            if (!empty($filters['status'])) {
+                $query->where('cmp_expense.status', $filters['status']);
+            }
+
+            if (!empty($filters['title'])) {
+                $query->where('cmp_expense.title', 'like', '%' . trim($filters['title']) . '%');
+            }
+
+            if (!empty($filters['user'])) {
+                $query->where('cmp_expense.add_by', $filters['user']);
+            }
+
+            // Date range: match on `date` column, fall back to `created_at` when date is null
             $dateRange = $filters['dateRange'] ?? null;
-            if ($dateRange && isset($dateRange['from'], $dateRange['to'])) {
-                $cleanFilters['cmp_expense.created_at'] = [
-                    'between' => [$dateRange['from'] . " 00:00:00", $dateRange['to'] . " 23:59:59"]
-                ];
+            if (!empty($dateRange['from']) && !empty($dateRange['to'])) {
+                $dateFrom = $dateRange['from'];
+                $dateTo   = $dateRange['to'];
+
+                $query->where(function ($q) use ($dateFrom, $dateTo) {
+                    $q->whereBetween('cmp_expense.date', [$dateFrom, $dateTo])
+                      ->orWhere(function ($q2) use ($dateFrom, $dateTo) {
+                          $q2->whereNull('cmp_expense.date')
+                             ->whereBetween('cmp_expense.created_at', [
+                                 $dateFrom . ' 00:00:00',
+                                 $dateTo   . ' 23:59:59',
+                             ]);
+                      });
+                });
             }
 
-            $lead_table = (new \App\Services\Global_Service\table())->getTableData([
-                'table' => 'cmp_expense',
-                'select' => ["cmp_expense.*", "users.user_name as add_by_name", "users.email as add_by_email"],
-                'joins' => [
-                    [
-                        'type' => 'left',
-                        'table' => 'users',
-                        'on' => ['cmp_expense.add_by', '=', 'users.id']
-                    ]
-                ],
-                'filters' => $cleanFilters,
-                'custom_query' => function ($query) {
-                    return UserHierarchy::applyUserScope(
-                        $query,
-                        'users'
-                    );
-                }
-            ]);
+            // ── Hierarchy scope ──────────────────────────────────────────────
+            $query = UserHierarchy::applyUserScope($query, 'users');
+
+            // ── Pagination ───────────────────────────────────────────────────
+            $page    = (int) ($filters['page']  ?? request()->get('page',  1));
+            $perPage = (int) ($filters['limit'] ?? request()->get('limit', 10));
+
+            $total = (clone $query)->count();
+
+            $data = $query
+                ->orderByDesc('cmp_expense.id')
+                ->offset(($page - 1) * $perPage)
+                ->limit($perPage)
+                ->get();
 
             return [
-                'status' => 'success',
+                'status'  => 'success',
                 'message' => 'Company Expense fetch successfully.',
-                'data' => $lead_table['data'] ?? [],
-                'meta' => $lead_table['meta'] ?? []
+                'data'    => $data,
+                'meta'    => [
+                    'total'       => $total,
+                    'active_page' => $page,
+                    'limit'       => $perPage,
+                    'pages'       => $perPage > 0 ? (int) ceil($total / $perPage) : 1,
+                ],
             ];
         } catch (Exception $e) {
             throw $e;
         }
     }
+
+
 
     public function expense_kpi()
     {

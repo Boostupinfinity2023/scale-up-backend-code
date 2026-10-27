@@ -49,6 +49,12 @@ class LeadExportReport
             )
 
             ->when(
+                !empty($filters['zone']),
+                fn($q) =>
+                $q->where('assigned_user.zone', $filters['zone'])
+            )
+
+            ->when(
                 !empty($filters['client_interest']),
                 fn($q) =>
                 $q->where('leads.client_interest', $filters['client_interest'])
@@ -204,6 +210,7 @@ class LeadExportReport
             'Address',
             'Assigned to',
             'Assigned to Role',
+            'ASO Zone',
             'Category',
             'Calling Remarks',
             'Comment',
@@ -232,6 +239,7 @@ class LeadExportReport
                 'assigned_user.user_name as assigned_name',
                 'assigned_user.contact_number as assigned_phone',
                 'assigned_user.role_id as assigned_role',
+                'assigned_user.zone as assigned_zone',
 
                 'created_user.user_name as created_by_name',
                 'created_user.contact_number as created_by_phone',
@@ -333,6 +341,7 @@ class LeadExportReport
                         $row->address,
                         $row->assigned_name,
                         $this->resolveRole($row->assigned_role),
+                        $row->assigned_zone ?? 'N/A',
                         $row->client_interest,
                         $callingRemarks,
                         $regularComment,
