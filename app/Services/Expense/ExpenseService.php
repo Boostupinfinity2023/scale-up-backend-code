@@ -265,6 +265,7 @@ class ExpenseService
                 }
 
                 $rows[] = [
+                    'user_id'           => $user->id,
                     'user_name'         => $user->user_name,
                     'date'              => $currDate,
                     'clock_in'          => $clockIn,
