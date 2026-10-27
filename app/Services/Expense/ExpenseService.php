@@ -210,6 +210,10 @@ class ExpenseService
                 $statuses = [];
 
                 foreach ($dayExps as $exp) {
+                    if ($this->isAutoTravelExpense($exp)) {
+                        continue;
+                    }
+
                     $price = (float) ($exp->price ?? 0);
                     $type = strtolower((string) ($exp->type ?? 'other'));
                     $title = strtolower((string) ($exp->title ?? ''));
@@ -348,6 +352,159 @@ class ExpenseService
     public function listMain()
     {
         return $this->list_main();
+    }
+
+    /**
+     * At midnight, store one travel expense for each user who moved the previous day.
+     * Price is that day's kilometres times the user's state and role KM rate.
+     */
+    public function recordDailyTravelExpenses(?string $date = null): array
+    {
+        $travelDate = $date
+            ? Carbon::parse($date)->timezone('Asia/Kolkata')->toDateString()
+            : Carbon::now('Asia/Kolkata')->subDay()->toDateString();
+
+        $userIds = DB::table('user_locations')
+            ->whereBetween('created_at', [$travelDate . ' 00:00:00', $travelDate . ' 23:59:59'])
+            ->distinct()
+            ->pluck('user_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        $created = 0;
+        $skipped = 0;
+
+        foreach ($userIds as $userId) {
+            $alreadyStored = DB::table('cmp_expense')
+                ->where('add_by', $userId)
+                ->whereDate('date', $travelDate)
+                ->whereRaw('LOWER(TRIM(title)) = ?', ['travel expence'])
+                ->exists();
+
+            if ($alreadyStored) {
+                $skipped++;
+                continue;
+            }
+
+            $user = DB::table('users')->where('id', $userId)->first(['id', 'state', 'role_id']);
+            if (!$user) {
+                $skipped++;
+                continue;
+            }
+
+            $distanceKm = $this->distanceForUserOnDate($userId, $travelDate);
+            if ($distanceKm <= 0) {
+                $skipped++;
+                continue;
+            }
+
+            $midnight = Carbon::parse($travelDate, 'Asia/Kolkata')->startOfDay();
+
+            ExpenseModules::create([
+                'title' => 'Travel Expence',
+                'type' => 'other',
+                'date' => $travelDate,
+                'time' => '00:00',
+                'price' => round($distanceKm * $this->ratePerKmForUser($user), 2),
+                'description' => 'Travel Expence',
+                'status' => 'Recent',
+                'add_by' => $userId,
+                'last_modified_by' => $userId,
+                'created_at' => $midnight,
+                'updated_at' => $midnight,
+            ]);
+
+            $created++;
+        }
+
+        return [
+            'date' => $travelDate,
+            'users' => $userIds->count(),
+            'created' => $created,
+            'skipped' => $skipped,
+        ];
+    }
+
+    private function isAutoTravelExpense(object $expense): bool
+    {
+        return strtolower(trim((string) ($expense->title ?? ''))) === 'travel expence';
+    }
+
+    private function ratePerKmForUser(object $user): float
+    {
+        $userState = trim($user->state ?? '');
+        $userRoleId = $user->role_id ?? null;
+        $ratePerKm = 0.0;
+
+        if ($userState !== '' && !empty($userRoleId)) {
+            $rateRecord = DB::table('set_rates')
+                ->where('entries_type', 'km')
+                ->whereRaw('LOWER(TRIM(state)) = ?', [strtolower($userState)])
+                ->where('role_id', $userRoleId)
+                ->first();
+
+            if ($rateRecord) {
+                $ratePerKm = (float) $rateRecord->amount;
+            }
+        }
+
+        if ($ratePerKm == 0.0 && !empty($userRoleId)) {
+            $fallbackRate = DB::table('set_rates')
+                ->where('entries_type', 'km')
+                ->where('role_id', $userRoleId)
+                ->first();
+
+            if ($fallbackRate) {
+                $ratePerKm = (float) $fallbackRate->amount;
+            }
+        }
+
+        return $ratePerKm;
+    }
+
+    private function distanceForUserOnDate(int $userId, string $date): float
+    {
+        $dayStart = $date . ' 00:00:00';
+        $dayEnd = $date . ' 23:59:59';
+
+        $points = DB::table('user_locations')
+            ->where('user_id', (string) $userId)
+            ->whereBetween('created_at', [$dayStart, $dayEnd])
+            ->orderBy('created_at')
+            ->get(['latitude', 'longitude', 'created_at']);
+
+        $shifts = DB::table('attendance_sheet')
+            ->where('usr_id', $userId)
+            ->where('clockIn', '<=', $dayEnd)
+            ->where(function ($query) use ($dayStart) {
+                $query->whereNull('clockOut')
+                    ->orWhere('clockOut', '>=', $dayStart);
+            })
+            ->get(['clockIn', 'clockOut']);
+
+        if ($shifts->isEmpty()) {
+            return 0.0;
+        }
+
+        $validPoints = [];
+        foreach ($points as $point) {
+            $capturedAt = Carbon::parse($point->created_at);
+            foreach ($shifts as $shift) {
+                $start = Carbon::parse($shift->clockIn);
+                $end = $shift->clockOut
+                    ? Carbon::parse($shift->clockOut)
+                    : Carbon::parse($dayEnd);
+
+                if ($capturedAt->betweenIncluded($start, $end)) {
+                    $validPoints[] = $point;
+                    break;
+                }
+            }
+        }
+
+        return $this->calculateTravelDistanceKm($validPoints);
     }
 
     private function calculateTravelDistanceKm(array $points): float

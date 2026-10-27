@@ -231,6 +231,10 @@ class ExpenseExportReport
                 $statuses = [];
 
                 foreach ($dayExps as $exp) {
+                    if (strtolower(trim((string) ($exp->title ?? ''))) === 'travel expence') {
+                        continue;
+                    }
+
                     $price = (float) ($exp->price ?? 0);
                     $type = strtolower((string) ($exp->type ?? 'other'));
                     $title = strtolower((string) ($exp->title ?? ''));

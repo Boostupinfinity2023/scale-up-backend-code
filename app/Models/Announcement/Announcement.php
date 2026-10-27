@@ -9,6 +9,7 @@ class Announcement extends Model
 {
     protected $fillable = [
         'title',
+        'type',
         'message',
         'file_path',
         'file_name',

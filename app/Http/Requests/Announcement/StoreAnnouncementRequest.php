@@ -21,6 +21,7 @@ class StoreAnnouncementRequest extends FormRequest
     {
         return [
             'title' => 'required|string|max:255',
+            'type' => 'required|in:scheme,discount,rcp',
             'message' => 'required|string',
             'file' => 'nullable|file|mimes:pdf,jpg,png,docx,xlsx|max:5120',
             'start_at' => 'nullable|date',
