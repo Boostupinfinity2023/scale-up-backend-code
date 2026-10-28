@@ -43,6 +43,12 @@ class LeadExportReport
             )
 
             ->when(
+                !empty($filters['call_status']),
+                fn($q) =>
+                $q->where('leads.call_status', $filters['call_status'])
+            )
+
+            ->when(
                 !empty($filters['state']),
                 fn($q) =>
                 $q->where('leads.state', 'like', '%' . $filters['state'] . '%')

@@ -25,6 +25,7 @@ class LeadModules extends Model
         'cement_brand',
         'client_interest',
         'lead_status',
+        'call_status',
         'deal_quantity',
         'deal_unit',
         'agent_id',

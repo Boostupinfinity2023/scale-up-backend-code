@@ -30,15 +30,28 @@ class VisitCommentRequest extends FormRequest
             'comment' => 'required|string',
             'followup_date' => 'nullable|date',
             'followup_time' => 'nullable|string|max:8',
+            'converted' => 'nullable|boolean',
+            'rejected' => 'nullable|boolean',
+            'call_status' => 'nullable|in:pending,converted,rejected',
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $mergeData = [
             'followup_date' => $this->filled('followup_date') ? $this->input('followup_date') : null,
             'followup_time' => $this->filled('followup_time') ? $this->input('followup_time') : null,
-        ]);
+        ];
+
+        if ($this->has('converted')) {
+            $mergeData['converted'] = filter_var($this->input('converted'), FILTER_VALIDATE_BOOLEAN);
+        }
+
+        if ($this->has('rejected')) {
+            $mergeData['rejected'] = filter_var($this->input('rejected'), FILTER_VALIDATE_BOOLEAN);
+        }
+
+        $this->merge($mergeData);
     }
 
     /**

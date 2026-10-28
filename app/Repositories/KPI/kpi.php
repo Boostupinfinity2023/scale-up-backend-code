@@ -137,7 +137,7 @@ class kpi
             ->count('leads.id');
 
         $convertedLeads = (clone $baseQuery)
-            ->where('leads.lead_status', 'Won')
+            ->where('leads.call_status', 'converted')
             ->distinct('leads.id')
             ->count('leads.id');
 

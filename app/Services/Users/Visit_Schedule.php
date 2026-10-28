@@ -160,6 +160,17 @@ class Visit_Schedule
                 'added_by' => auth()->id(),
             ]);
 
+            $leadId = null;
+            $visit = null;
+            if (in_array($sourceType, ['lead', 'calling'])) {
+                $leadId = $sourceId;
+            } elseif ($sourceType === 'visit') {
+                $visit = DB::table('visit_schedules')->where('id', $sourceId)->first();
+                if ($visit && $visit->reference_type === 'lead') {
+                    $leadId = $visit->reference_id;
+                }
+            }
+
             if (!isset($data['parent_id'])) {
                 $leadLogService = new LeadLogService();
 
@@ -170,16 +181,38 @@ class Visit_Schedule
                         $comment->id,
                         auth()->id()
                     );
-                } elseif ($sourceType === 'visit' && $isCallingDepartment) {
-                    $visit = DB::table('visit_schedules')->where('id', $sourceId)->first();
-                    if ($visit && $visit->reference_type === 'lead') {
-                        $leadLogService->createLog(
-                            $visit->reference_id,
-                            'calling_comment',
-                            $comment->id,
-                            auth()->id()
-                        );
-                    }
+                } elseif ($sourceType === 'visit' && $isCallingDepartment && $leadId) {
+                    $leadLogService->createLog(
+                        $leadId,
+                        'calling_comment',
+                        $comment->id,
+                        auth()->id()
+                    );
+                }
+            }
+
+            if ($leadId) {
+                $isConverted = filter_var($data['converted'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $isRejected = filter_var($data['rejected'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+                if ($isConverted) {
+                    DB::table('leads')->where('id', $leadId)->update([
+                        'call_status' => 'converted',
+                    ]);
+                    $comment->call_status = 'converted';
+                } elseif ($isRejected) {
+                    DB::table('leads')->where('id', $leadId)->update([
+                        'call_status' => 'rejected',
+                    ]);
+                    $comment->call_status = 'rejected';
+                } elseif (!empty($data['call_status']) && in_array($data['call_status'], ['pending', 'converted', 'rejected'], true)) {
+                    DB::table('leads')->where('id', $leadId)->update([
+                        'call_status' => $data['call_status'],
+                    ]);
+                    $comment->call_status = $data['call_status'];
+                } else {
+                    $currentStatus = DB::table('leads')->where('id', $leadId)->value('call_status');
+                    $comment->call_status = $currentStatus ?? 'pending';
                 }
             }
 

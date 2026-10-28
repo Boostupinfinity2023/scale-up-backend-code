@@ -250,6 +250,10 @@ class LeadService
             $query->where('leads.lead_status', $filters['status']);
         }
 
+        if (!empty($filters['call_status']) && in_array($filters['call_status'], ['pending', 'converted', 'rejected'], true)) {
+            $query->where('leads.call_status', $filters['call_status']);
+        }
+
         if (!empty($filters['state'])) {
             $query->where('leads.state', 'like', '%' . $filters['state'] . '%');
         }
