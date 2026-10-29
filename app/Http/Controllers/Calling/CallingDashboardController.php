@@ -21,7 +21,9 @@ class CallingDashboardController extends Controller
     {
         try {
             $userId = $request->filled('user_id') ? (int) $request->input('user_id') : null;
-            $data = $this->service->getDashboard($userId);
+            $startDate = $request->input('start_date');
+            $endDate = $request->input('end_date');
+            $data = $this->service->getDashboard($userId, $startDate, $endDate);
 
             return $this->successResponse($data, 'Calling dashboard fetched successfully.', 200);
         } catch (\Exception $e) {
@@ -35,7 +37,9 @@ class CallingDashboardController extends Controller
             $userId = $request->filled('user_id') ? (int) $request->input('user_id') : null;
             $page = (int) $request->input('page', 1);
             $limit = (int) $request->input('limit', 10);
-            $result = $this->service->getUpcomingCallsPaginated($userId, $page, $limit);
+            $startDate = $request->input('start_date');
+            $endDate = $request->input('end_date');
+            $result = $this->service->getUpcomingCallsPaginated($userId, $page, $limit, $startDate, $endDate);
 
             return $this->successResponse(
                 $result['data'] ?? [],
@@ -48,10 +52,12 @@ class CallingDashboardController extends Controller
         }
     }
 
-    public function telecallers()
+    public function telecallers(Request $request)
     {
         try {
-            $data = $this->service->getTelecallers();
+            $startDate = $request->input('start_date');
+            $endDate = $request->input('end_date');
+            $data = $this->service->getTelecallers($startDate, $endDate);
 
             return $this->successResponse($data, 'Telecallers fetched successfully.', 200);
         } catch (\Exception $e) {
