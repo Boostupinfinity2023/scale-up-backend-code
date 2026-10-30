@@ -147,7 +147,7 @@ class LeadExportReport
             ) as latest_lead_comment'), 'latest_lead_comment.lead_id', '=', 'leads.id')
 
             ->leftJoin(DB::raw('(
-                SELECT c1.source_id as lead_id, c1.comment as calling_remark, c1.created_at as calling_remark_date
+                SELECT c1.source_id as lead_id, c1.comment as calling_remark, c1.created_at as calling_remark_date, c1.added_by as calling_added_by_id
                 FROM lead_comments c1
                 INNER JOIN (
                     SELECT source_id, MAX(id) as max_id
@@ -156,6 +156,8 @@ class LeadExportReport
                     GROUP BY source_id
                 ) c2 ON c1.id = c2.max_id
             ) as latest_calling'), 'latest_calling.lead_id', '=', 'leads.id')
+
+            ->leftJoin('users as calling_added_user', 'calling_added_user.id', '=', 'latest_calling.calling_added_by_id')
 
             ->leftJoin(DB::raw('(
                 SELECT 
@@ -219,6 +221,7 @@ class LeadExportReport
             'ASO Zone',
             'Category',
             'Calling Remarks',
+            'Calling Add By',
             'Comment',
             'Latest Activity',
             'Created By',
@@ -233,6 +236,7 @@ class LeadExportReport
             'Converted by Dealer name',
             'Lead Assigned phone',
             'Dealer District',
+            'Calling',
             'Calling Status',
         ]);
 
@@ -260,6 +264,7 @@ class LeadExportReport
                 'latest_lead_comment.regular_comment as latest_regular_comment',
 
                 'latest_calling.calling_remark as latest_calling_remark',
+                'calling_added_user.user_name as calling_added_by_name',
                 'converted_reqs.converted_tonnage as converted_tonnage',
 
                 'assigned_company.cmp_id as assigned_company_code',
@@ -316,6 +321,15 @@ class LeadExportReport
                         ?? ($row->lead_source_type === 'Self' ? 'Self' : 'N/A');
 
                     $callingRemarks = $this->stripHtml($row->latest_calling_remark ?? 'N/A');
+                    $callingAuthor = $this->stripHtml($row->calling_added_by_name ?? '');
+
+                    if ($callingRemarks !== 'N/A' && $callingAuthor !== 'N/A' && $callingAuthor !== '') {
+                        $callingRemarks .= ' (Added by ' . $callingAuthor . ')';
+                    } elseif ($callingRemarks === 'N/A' && $callingAuthor !== 'N/A' && $callingAuthor !== '') {
+                        $callingRemarks = 'Added by ' . $callingAuthor;
+                    }
+
+                    $callingAddedBy = ($callingAuthor !== 'N/A' && $callingAuthor !== '') ? $callingAuthor : 'N/A';
 
                     $regularComment = $this->stripHtml(
                         $row->latest_regular_comment
@@ -350,6 +364,7 @@ class LeadExportReport
                         $row->assigned_zone ?? 'N/A',
                         $row->client_interest,
                         $callingRemarks,
+                        $callingAddedBy,
                         $regularComment,
                         $this->stripHtml($latestActivity),
                         $row->created_by_name,
@@ -365,6 +380,7 @@ class LeadExportReport
                         $row->assigned_company_phone ?? 'N/A',
                         $row->assigned_company_district ?? 'N/A',
                         $row->calling_status ?? 'N/A',
+                        $row->call_status ?? 'N/A',
                     ]);
                 }
 

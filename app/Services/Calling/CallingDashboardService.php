@@ -340,8 +340,8 @@ class CallingDashboardService
                 cc.added_by,
                 COUNT(*) as total_calls,
                 COUNT(DISTINCT cc.source_id) as leads_called,
-                COUNT(DISTINCT CASE WHEN l.lead_status = 'won' OR l.call_status = 'converted' THEN l.id END) as converted,
-                COUNT(DISTINCT CASE WHEN l.lead_status = 'lost' OR l.call_status = 'rejected' THEN l.id END) as rejected,
+                COUNT(DISTINCT CASE WHEN l.call_status = 'converted' THEN l.id END) as converted,
+                COUNT(DISTINCT CASE WHEN l.call_status = 'rejected' THEN l.id END) as rejected,
                 COUNT(DISTINCT CASE WHEN (l.lead_status = 'open' OR l.lead_status IS NULL) AND (l.call_status = 'pending' OR l.call_status IS NULL) THEN l.id END) as followup
             ")
             ->get()
@@ -361,8 +361,8 @@ class CallingDashboardService
                 COUNT(DISTINCT cc.source_id) as leads_called,
                 SUM(CASE WHEN DATE(cc.created_at) = ? THEN 1 ELSE 0 END) as current_day_calling,
                 SUM(CASE WHEN DATE(cc.created_at) = ? THEN 1 ELSE 0 END) as last_day_calling,
-                COUNT(DISTINCT CASE WHEN l.lead_status = 'won' OR l.call_status = 'converted' THEN l.id END) as converted,
-                COUNT(DISTINCT CASE WHEN l.lead_status = 'lost' OR l.call_status = 'rejected' THEN l.id END) as rejected,
+                COUNT(DISTINCT CASE WHEN l.call_status = 'converted' THEN l.id END) as converted,
+                COUNT(DISTINCT CASE WHEN l.call_status = 'rejected' THEN l.id END) as rejected,
                 COUNT(DISTINCT CASE WHEN (l.lead_status = 'open' OR l.lead_status IS NULL) AND (l.call_status = 'pending' OR l.call_status IS NULL) THEN l.id END) as followup
             ", [$today, $yesterday])
             ->get()
