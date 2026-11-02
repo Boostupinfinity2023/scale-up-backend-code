@@ -22,7 +22,13 @@ class companyModule extends Model
         'pincode',
         'ip_address',
         'dob',
-        'status'
+        'status',
+        'is_prospective',
     ];
+
+    protected $casts = [
+        'is_prospective' => 'boolean',
+    ];
+
     public $timestamps = false;
 }

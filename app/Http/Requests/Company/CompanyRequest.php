@@ -44,11 +44,17 @@ class CompanyRequest extends FormRequest
             'city' => 'nullable|string|min:2|max:255',
             'state' => 'nullable|string|min:2|max:255',
             'zone' => [
-                Rule::requiredIf(fn () => UserZone::isZoneRequiredForState($this->input('state'))),
+                Rule::requiredIf(fn () =>
+                    !$this->boolean('is_prospective') &&
+                    UserZone::isZoneRequiredForState($this->input('state'))
+                ),
                 'nullable',
                 'string',
                 'max:100',
                 function ($attribute, $value, $fail) {
+                    if ($this->boolean('is_prospective') && blank($value)) {
+                        return;
+                    }
                     $state = $this->input('state');
                     $allowedZones = UserZone::getZonesForState($state);
                     if ($allowedZones !== null && !blank($value)) {
@@ -59,6 +65,7 @@ class CompanyRequest extends FormRequest
                 },
             ],
             'pincode' => 'nullable|string|min:6|max:6',
+            'is_prospective' => 'nullable|boolean',
         ];
 
         $bulkPayload = $this->input();
