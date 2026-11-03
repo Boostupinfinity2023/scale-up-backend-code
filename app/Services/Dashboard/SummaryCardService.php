@@ -6,8 +6,15 @@ use Illuminate\Support\Facades\DB;
 
 class SummaryCardService
 {
-    public function getCards($scopedUserIds)
+    /**
+     * @param array|null $scopedUserIds  Null = all users (super-admin).
+     * @param array      $filters        Optional keys: start, end (date strings).
+     */
+    public function getCards($scopedUserIds, array $filters = [])
     {
+        $start = $filters['start'] ?? now()->startOfMonth()->toDateString();
+        $end   = $filters['end']   ?? now()->endOfMonth()->toDateString();
+
         $totalEmployees = DB::table('users')
             ->whereNull('deleted_at')
             ->where('status', 'active')
@@ -21,8 +28,7 @@ class SummaryCardService
             ->count('usr_id');
 
         $totalLeads = DB::table('leads')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
             ->when($scopedUserIds !== null, fn($q) => $q->whereIn('agent_id', $scopedUserIds))
             ->count();
 
@@ -32,8 +38,7 @@ class SummaryCardService
             ->count();
 
         $newVisitsMonth = DB::table('visit_schedules')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
             ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
             ->count();
 
@@ -43,8 +48,7 @@ class SummaryCardService
             ->count();
 
         $dealerOrdersMonth = DB::table('dealer_order')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
             ->when($scopedUserIds !== null, fn($q) => $q->whereIn('created_by', $scopedUserIds))
             ->count();
 
@@ -54,8 +58,7 @@ class SummaryCardService
             ->count();
 
         $leaveApplications = DB::table('usr_leaves')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
             ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
             ->count();
 

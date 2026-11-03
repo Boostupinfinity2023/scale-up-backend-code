@@ -19,8 +19,25 @@ class DashboardController extends Controller
     public function adminDashboard(Request $request)
     {
         try {
-            $data = $this->dashboardService->getAdminDashboard();
+            $filters = [
+                'zone'    => $request->input('zone'),
+                'user_id' => $request->input('user_id'),
+                'start'   => $request->input('start'),
+                'end'     => $request->input('end'),
+            ];
 
+            $data = $this->dashboardService->getAdminDashboard($filters);
+
+            return $this->successResponse($data, 200);
+        } catch (\Exception $e) {
+            throw $e;
+        }
+    }
+
+    public function filterOptions()
+    {
+        try {
+            $data = $this->dashboardService->getFilterOptions();
             return $this->successResponse($data, 200);
         } catch (\Exception $e) {
             throw $e;

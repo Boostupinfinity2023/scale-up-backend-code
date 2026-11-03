@@ -25,6 +25,7 @@ class ActivityService
 
             if (($data['activity_type'] ?? null) !== 'meeting') {
                 $data['payment_status'] = null;
+                $data['meeting_type'] = null;
             } elseif (empty($data['payment_status'])) {
                 $data['payment_status'] = 'pending';
             }

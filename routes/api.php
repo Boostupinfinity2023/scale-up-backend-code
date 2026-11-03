@@ -45,6 +45,7 @@ Route::prefix('v1')
         Route::post('/auth/validation', ['App\Http\Controllers\Authentication\validation'::class, 'Loginvalidation']);
         Route::get('/account/logout', ['App\Http\Controllers\Authentication\validation'::class, 'Logout']);
         Route::get('/dashboard/admin', [DashboardController::class, 'adminDashboard']);
+        Route::get('/dashboard/filter-options', [DashboardController::class, 'filterOptions']);
         Route::get('/calling/dashboard', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'dashboard']);
         Route::get('/calling/upcoming', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'upcoming']);
         Route::get('/calling/telecallers', [\App\Http\Controllers\Calling\CallingDashboardController::class, 'telecallers']);

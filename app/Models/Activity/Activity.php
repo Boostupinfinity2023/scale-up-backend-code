@@ -19,6 +19,7 @@ class Activity extends Model
         'social_link',
         'meeting_date',
         'meeting_title',
+        'meeting_type',
         'description',
         'cost',
         'billing_amount',

@@ -38,6 +38,7 @@ class StoreActivityRequest extends FormRequest
             // Meeting
             'meeting_date' => 'nullable|date',
             'meeting_title' => 'nullable|string|max:255',
+            'meeting_type' => 'required_if:activity_type,meeting|nullable|string|in:Consumer,Contractor,Architects,Mosan',
 
             // Social
             'is_social_shared' => 'nullable|boolean',
