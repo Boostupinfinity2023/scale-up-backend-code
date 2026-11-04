@@ -11,6 +11,7 @@ class ExpenseModules extends Model
     protected $primaryKey = 'id';
 
     protected $fillable = [
+        'activity_id',
         'title',
         'type',
         'date',
@@ -25,6 +26,7 @@ class ExpenseModules extends Model
     ];
 
     protected $casts = [
+        'activity_id' => 'integer',
         'add_by' => 'integer',
         'last_modified_by' => 'integer',
         'lead_source_id' => 'integer',

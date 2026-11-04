@@ -138,6 +138,81 @@ class ExpenseService
                 $expensesByDate[$d][] = $exp;
             }
 
+            // Prefetch Expense Images from file_buckets
+            $expenseIds = $expenses->pluck('id')->filter()->unique()->toArray();
+            $imagesByExpenseId = [];
+            if (!empty($expenseIds)) {
+                $fileBuckets = DB::table('file_buckets')
+                    ->where('ref_table', 'cmp_expense')
+                    ->whereIn('ref_id', $expenseIds)
+                    ->get();
+
+                $baseUrl = rtrim(config('app.file_bucket_base_url') ?: 'https://mrh.boostupinfinity.com/scale-up-backend-code/storage/app/private/', '/') . '/';
+
+                foreach ($fileBuckets as $fb) {
+                    $isPublic = ($fb->storage_type ?? null) === 'public' || str_starts_with($fb->file_name, 'activities/');
+                    $url = $isPublic
+                        ? asset('storage/' . ltrim($fb->file_name, '/'))
+                        : route('media.private', ['hash_id' => $fb->hash_id]);
+
+                    $imagesByExpenseId[$fb->ref_id][] = [
+                        'id'          => $fb->id,
+                        'expense_id'  => $fb->ref_id,
+                        'file_name'   => $fb->file_name,
+                        'hash_id'     => $fb->hash_id,
+                        'type'        => $fb->type,
+                        'size'        => $fb->size,
+                        'url'         => $url,
+                        'public_url'  => asset('storage/' . ltrim($fb->file_name, '/')),
+                        'private_url' => $baseUrl . ltrim($fb->file_name, '/'),
+                        'is_public'   => $isPublic,
+                    ];
+                }
+            }
+
+            // Also check activities.image for expenses with activity_id
+            $activityIds = $expenses->pluck('activity_id')->filter()->unique()->toArray();
+            if (!empty($activityIds)) {
+                $activities = DB::table('activities')
+                    ->whereIn('id', $activityIds)
+                    ->whereNotNull('image')
+                    ->where('image', '!=', '')
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($expenses as $exp) {
+                    if (!empty($exp->activity_id) && isset($activities[$exp->activity_id])) {
+                        $act = $activities[$exp->activity_id];
+                        $actImg = $act->image;
+                        $alreadyExists = false;
+                        if (!empty($imagesByExpenseId[$exp->id])) {
+                            foreach ($imagesByExpenseId[$exp->id] as $existing) {
+                                if (($existing['file_name'] ?? '') === $actImg) {
+                                    $alreadyExists = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!$alreadyExists) {
+                            $imagesByExpenseId[$exp->id][] = [
+                                'id'          => 'act_' . $act->id,
+                                'expense_id'  => $exp->id,
+                                'activity_id' => $act->id,
+                                'file_name'   => $actImg,
+                                'hash_id'     => base64_encode($actImg),
+                                'type'        => 'image/jpeg',
+                                'size'        => 0,
+                                'url'         => asset('storage/' . ltrim($actImg, '/')),
+                                'public_url'  => asset('storage/' . ltrim($actImg, '/')),
+                                'private_url' => asset('storage/' . ltrim($actImg, '/')),
+                                'is_public'   => true,
+                                'is_activity' => true,
+                            ];
+                        }
+                    }
+                }
+            }
+
             // Prefetch User Locations for user in date range
             $locations = DB::table('user_locations')
                 ->where('user_id', (string) $userId)
@@ -201,6 +276,7 @@ class ExpenseService
 
                 // Expenses for this date
                 $dayExps = $expensesByDate[$currDate] ?? [];
+                $dayImages = [];
                 $meetingExpense = 0.0;
                 $milestoneExpense = 0.0;
                 $miscExpense = 0.0;
@@ -218,6 +294,19 @@ class ExpenseService
                     $type = strtolower((string) ($exp->type ?? 'other'));
                     $title = strtolower((string) ($exp->title ?? ''));
 
+                    // Collect images for this date's expenses
+                    $expImages = $imagesByExpenseId[$exp->id] ?? [];
+                    foreach ($expImages as $img) {
+                        $dayImages[] = array_merge($img, [
+                            'expense_id'          => $exp->id,
+                            'activity_id'         => $exp->activity_id ?? null,
+                            'expense_title'       => $exp->title,
+                            'expense_description' => $exp->description,
+                            'expense_price'       => $price,
+                            'expense_type'        => $exp->type ?? null,
+                        ]);
+                    }
+
                     if ($type === 'meeting' || (empty($exp->type) && str_contains($title, 'meeting'))) {
                         $meetingExpense += $price;
                     } elseif ($type === 'milestone' || (empty($exp->type) && str_contains($title, 'milestone'))) {
@@ -230,10 +319,12 @@ class ExpenseService
                         $rawTitle = !empty($exp->title) ? trim($exp->title) : (!empty($exp->description) ? trim($exp->description) : 'Other Expense');
                         $otherRemarks[] = "{$rawTitle} (₹{$price})";
                         $otherExpensesList[] = [
-                            'id' => $exp->id ?? null,
-                            'title' => $rawTitle,
-                            'price' => $price,
+                            'id'          => $exp->id ?? null,
+                            'activity_id' => $exp->activity_id ?? null,
+                            'title'       => $rawTitle,
+                            'price'       => $price,
                             'description' => $exp->description ?? null,
+                            'images'      => $expImages,
                         ];
                     }
 
@@ -286,6 +377,8 @@ class ExpenseService
                     'remarks'           => $remarks,
                     'other_expenses'    => $otherExpensesList,
                     'approval_status'   => $approvalStatus,
+                    'images'            => $dayImages,
+                    'images_count'      => count($dayImages),
                 ];
 
                 $grandKm += $kmCovered;
@@ -638,6 +731,93 @@ class ExpenseService
                 ->offset(($page - 1) * $perPage)
                 ->limit($perPage)
                 ->get();
+
+            $expenseIds = $data->pluck('id')->filter()->unique()->toArray();
+            $imagesByExpenseId = [];
+            if (!empty($expenseIds)) {
+                $fileBuckets = DB::table('file_buckets')
+                    ->where('ref_table', 'cmp_expense')
+                    ->whereIn('ref_id', $expenseIds)
+                    ->get();
+
+                $baseUrl = rtrim(config('app.file_bucket_base_url') ?: 'https://mrh.boostupinfinity.com/scale-up-backend-code/storage/app/private/', '/') . '/';
+
+                foreach ($fileBuckets as $fb) {
+                    $isPublic = ($fb->storage_type ?? null) === 'public' || str_starts_with($fb->file_name, 'activities/');
+                    $url = $isPublic
+                        ? asset('storage/' . ltrim($fb->file_name, '/'))
+                        : route('media.private', ['hash_id' => $fb->hash_id]);
+
+                    $imagesByExpenseId[$fb->ref_id][] = [
+                        'id'          => $fb->id,
+                        'expense_id'  => $fb->ref_id,
+                        'file_name'   => $fb->file_name,
+                        'hash_id'     => $fb->hash_id,
+                        'type'        => $fb->type,
+                        'size'        => $fb->size,
+                        'url'         => $url,
+                        'public_url'  => asset('storage/' . ltrim($fb->file_name, '/')),
+                        'private_url' => $baseUrl . ltrim($fb->file_name, '/'),
+                        'is_public'   => $isPublic,
+                    ];
+                }
+            }
+
+            // Also check activities.image for expenses with activity_id
+            $activityIds = $data->pluck('activity_id')->filter()->unique()->toArray();
+            if (!empty($activityIds)) {
+                $activities = DB::table('activities')
+                    ->whereIn('id', $activityIds)
+                    ->whereNotNull('image')
+                    ->where('image', '!=', '')
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($data as $item) {
+                    if (!empty($item->activity_id) && isset($activities[$item->activity_id])) {
+                        $act = $activities[$item->activity_id];
+                        $actImg = $act->image;
+                        $alreadyExists = false;
+                        if (!empty($imagesByExpenseId[$item->id])) {
+                            foreach ($imagesByExpenseId[$item->id] as $existing) {
+                                if (($existing['file_name'] ?? '') === $actImg) {
+                                    $alreadyExists = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!$alreadyExists) {
+                            $imagesByExpenseId[$item->id][] = [
+                                'id'          => 'act_' . $act->id,
+                                'expense_id'  => $item->id,
+                                'activity_id' => $act->id,
+                                'file_name'   => $actImg,
+                                'hash_id'     => base64_encode($actImg),
+                                'type'        => 'image/jpeg',
+                                'size'        => 0,
+                                'url'         => asset('storage/' . ltrim($actImg, '/')),
+                                'public_url'  => asset('storage/' . ltrim($actImg, '/')),
+                                'private_url' => asset('storage/' . ltrim($actImg, '/')),
+                                'is_public'   => true,
+                                'is_activity' => true,
+                            ];
+                        }
+                    }
+                }
+            }
+
+            foreach ($data as $item) {
+                $itemImages = $imagesByExpenseId[$item->id] ?? [];
+                $item->images = array_map(function ($img) use ($item) {
+                    $img['expense_id']          = $item->id;
+                    $img['activity_id']         = $item->activity_id ?? null;
+                    $img['expense_title']       = $item->title;
+                    $img['expense_description'] = $item->description;
+                    $img['expense_price']       = (float) ($item->price ?? 0);
+                    return $img;
+                }, $itemImages);
+                $item->images_count = count($item->images);
+            }
 
             return [
                 'status'  => 'success',

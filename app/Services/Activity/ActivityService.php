@@ -37,7 +37,7 @@ class ActivityService
                 $data['district']      = null;
             }
             /* ================= IMAGE ================= */
-
+            $move = null;
             if (isset($image) && !empty($image)) {
                 $move = (new moveBucket())->tmp_to_moveBucket($image, 'activities/');
                 if (!$move['status']) {
@@ -52,21 +52,74 @@ class ActivityService
             }
             $activity = Activity::create($data);
 
-            if (($data['bill_paid_by'] ?? null) === 'self') {
-                $actType = strtolower($data['activity_type'] ?? 'meeting');
-                $expenseType = in_array($actType, ['night', 'meeting', 'milestone', 'other'], true) ? $actType : 'meeting';
+            /* ================= EXPENSE INTEGRATION ================= */
+            $actType = strtolower($data['activity_type'] ?? '');
+            $shouldCreateExpense = false;
+            $expensePrice = 0.0;
+            $expenseTitle = 'Meeting';
+            $expenseType = 'meeting';
+            $expenseDesc = 'Bill payment for meeting';
+            $expenseDate = $data['meeting_date'] ?? now()->toDateString();
 
-                ExpenseModules::create([
-                    'title' => 'Meeting',
-                    'type' => $expenseType,
-                    'date' => $data['meeting_date'] ?? now()->toDateString(),
-                    'time' => now()->format('H:i'),
-                    'price' => $data['billing_amount'] ?? 0,
-                    'description' => 'Bill payment for meeting',
-                    'status' => 'Recent',
-                    'add_by' => auth()->id(),
-                    'last_modified_by' => auth()->id(),
+            if ($actType === 'meeting' && ($data['bill_paid_by'] ?? null) === 'self') {
+                $shouldCreateExpense = true;
+                $expensePrice = (float) ($data['billing_amount'] ?? 0);
+                $expenseTitle = !empty($data['meeting_title']) ? $data['meeting_title'] : 'Meeting';
+                $expenseType = 'meeting';
+                $expenseDesc = !empty($data['description']) ? $data['description'] : 'Bill payment for meeting';
+                $expenseDate = $data['meeting_date'] ?? now()->toDateString();
+            } elseif ($actType === 'milestone') {
+                // In milestone bill_paid_by is not used; store directly in expense table
+                $shouldCreateExpense = true;
+                $expensePrice = (float) (!empty($data['cost']) ? $data['cost'] : ($data['billing_amount'] ?? 0));
+                $expenseTitle = 'Milestone';
+                $expenseType = 'milestone';
+                $expenseDesc = !empty($data['description']) ? $data['description'] : 'Milestone celebration expense';
+                $expenseDate = $data['meeting_date'] ?? now()->toDateString();
+            }
+
+            if ($shouldCreateExpense) {
+                $expense = ExpenseModules::create([
+                    'activity_id'      => $activity->id,
+                    'title'            => $expenseTitle,
+                    'type'             => $expenseType,
+                    'date'             => $expenseDate,
+                    'time'             => now()->format('H:i'),
+                    'price'            => $expensePrice,
+                    'description'      => $expenseDesc,
+                    'status'           => 'Recent',
+                    'add_by'           => $activity->created_by ?? auth()->id(),
+                    'last_modified_by' => $activity->created_by ?? auth()->id(),
                 ]);
+
+                // Also attach activity image in file_buckets for this expense
+                if (!empty($activity->image)) {
+                    DB::table('file_buckets')->insert([
+                        'file_name'    => $activity->image,
+                        'size'         => is_array($move) ? ($move['size_kb'] ?? 0) : 0,
+                        'hash_id'      => base64_encode($activity->image),
+                        'type'         => is_array($move) ? ($move['mime_type'] ?? 'image/jpeg') : 'image/jpeg',
+                        'ref_table'    => 'cmp_expense',
+                        'ref_id'       => $expense->id,
+                        'ip_address'   => request()->ip() ?? '127.0.0.1',
+                        'access_type'  => 'public',
+                        'storage_type' => 'public',
+                        'usr_id'       => $activity->created_by ?? auth()->id() ?? 1,
+                        'meta_data'    => json_encode([
+                            'hash'         => base64_encode($activity->image),
+                            'size'         => is_array($move) ? ($move['size_kb'] ?? 0) : 0,
+                            'type'         => is_array($move) ? ($move['mime_type'] ?? 'image/jpeg') : 'image/jpeg',
+                            'ref_id'       => $expense->id,
+                            'ref_table'    => 'cmp_expense',
+                            'access_type'  => 'public',
+                            'storage_type' => 'public',
+                            'source'       => 'activity',
+                            'activity_id'  => $activity->id,
+                        ]),
+                        'created_at'   => now(),
+                        'updated_at'   => now(),
+                    ]);
+                }
             }
 
             /* ================= DEALERS ================= */
@@ -167,6 +220,15 @@ class ActivityService
         try {
             DB::table('activity_dealers')->where('activity_id', $id)->delete();
             DB::table('activity_attendees')->where('activity_id', $id)->delete();
+            
+            // Delete linked expense and file_buckets if present
+            $linkedExpenses = ExpenseModules::where('activity_id', $id)->get();
+            if ($linkedExpenses->isNotEmpty()) {
+                $linkedIds = $linkedExpenses->pluck('id')->toArray();
+                DB::table('file_buckets')->where('ref_table', 'cmp_expense')->whereIn('ref_id', $linkedIds)->delete();
+                ExpenseModules::whereIn('id', $linkedIds)->delete();
+            }
+
             Activity::where('id', $id)->delete();
 
             DB::commit();
