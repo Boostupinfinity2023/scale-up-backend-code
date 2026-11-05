@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers\v2\Expense;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Expense\ExpenseRequest;
+use App\Http\Requests\Expense\MobileExpenseRequest;
 use Illuminate\Http\Request;
 use App\Models\Expense\ExpenseModules;
 use App\Models\Media\Media;
@@ -65,7 +65,7 @@ class ExpenseController extends Controller
     }
     
     
-    public function create(ExpenseRequest $request)
+    public function create(MobileExpenseRequest $request)
     {
         try {
             $result = $this->ExpenseService->create($request->validated());
@@ -79,7 +79,7 @@ class ExpenseController extends Controller
         }
     }
     
-    public function update($id , ExpenseRequest $request)
+    public function update($id , MobileExpenseRequest $request)
     {
         try {
             $result = $this->ExpenseService->update($id , $request->validated());
