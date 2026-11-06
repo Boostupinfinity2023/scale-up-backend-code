@@ -21,6 +21,7 @@ class DashboardController extends Controller
         try {
             $filters = [
                 'zone'    => $request->input('zone'),
+                'state'   => $request->input('state'),
                 'user_id' => $request->input('user_id'),
                 'start'   => $request->input('start'),
                 'end'     => $request->input('end'),

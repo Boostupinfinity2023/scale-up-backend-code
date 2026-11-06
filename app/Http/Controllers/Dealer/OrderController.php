@@ -92,7 +92,7 @@ class OrderController extends Controller
     public function updateDeliveryStatus(Request $request, $id, DueNotificationService $notifications)
     {
         $validated = $request->validate([
-            'delivery_status' => 'required|in:pending,dispatched,partially_dispatched,completed',
+            'delivery_status' => 'required|in:pending,dispatched,partially_dispatched,completed,cancelled',
         ]);
 
         $order = DealerOrder::find($id);
@@ -105,6 +105,7 @@ class OrderController extends Controller
             'dispatched' => 'Order dispatched',
             'partially_dispatched' => 'Partially dispatched',
             'completed' => 'Delivery completed',
+            'cancelled' => 'Order Cancelled',
         ];
 
         $nextStatus = $validated['delivery_status'];

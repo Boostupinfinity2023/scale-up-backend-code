@@ -71,6 +71,35 @@ class VisitExportReport
                     $filters["created_at"]["from"] . ' 00:00:00',
                     $filters["created_at"]["to"] . ' 23:59:59',
                 ])
+            )
+
+            ->when(
+                (isset($filters['is_prospective']) && $filters['is_prospective'] !== '' && $filters['is_prospective'] !== null)
+                || (isset($filters['isProspective']) && $filters['isProspective'] !== '' && $filters['isProspective'] !== null),
+                function ($q) use ($filters) {
+                    $raw = $filters['is_prospective'] ?? $filters['isProspective'];
+                    $isProspective = filter_var($raw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                    if ($isProspective === null) {
+                        if ($raw === '1' || $raw === 1 || strtolower(trim((string)$raw)) === 'yes') {
+                            $isProspective = true;
+                        } elseif ($raw === '0' || $raw === 0 || strtolower(trim((string)$raw)) === 'no') {
+                            $isProspective = false;
+                        }
+                    }
+
+                    if ($isProspective !== null) {
+                        if ($isProspective) {
+                            $q->whereIn('visit_schedules.reference_type', ['Dealer', 'Architect', 'Mason'])
+                              ->where('companies.is_prospective', 1);
+                        } else {
+                            $q->whereIn('visit_schedules.reference_type', ['Dealer', 'Architect', 'Mason'])
+                              ->where(function ($sub) {
+                                  $sub->where('companies.is_prospective', 0)
+                                      ->orWhereNull('companies.is_prospective');
+                              });
+                        }
+                    }
+                }
             );
     }
 
@@ -143,6 +172,14 @@ class VisitExportReport
                 END AS customer_phone
             "),
 
+                DB::raw("
+                CASE 
+                    WHEN visit_schedules.reference_type IN ('Dealer','Architect','Mason')
+                        THEN COALESCE(companies.is_prospective, 0)
+                    ELSE NULL
+                END AS is_prospective
+            "),
+
                 'visit_schedules_status.status_name as visit_status',
                 'users.user_name as assigned_person_name',
                 'users.email as assigned_person_email',
@@ -178,6 +215,7 @@ class VisitExportReport
             'Location',
             'Reference ID',
             'Reference Type',
+            'Is Prospective',
             'Customer Name',
             'Customer Phone',
             'Visit Mode',
@@ -210,6 +248,9 @@ class VisitExportReport
                         $row->location,
                         $row->reference_id,
                         $row->reference_type,
+                        in_array($row->reference_type, ['Dealer', 'Architect', 'Mason'])
+                            ? ((!empty($row->is_prospective) && ($row->is_prospective == 1 || $row->is_prospective === true || $row->is_prospective === '1')) ? 'Yes' : 'No')
+                            : '-',
                         $row->customer_name ?? 'N/A',
                         $row->customer_phone ?? 'N/A',
                         $visitMode,

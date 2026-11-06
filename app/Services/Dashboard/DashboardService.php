@@ -70,7 +70,8 @@ class DashboardService
         $usersQuery = DB::table('users')
             ->select('id', 'user_name', 'zone', 'state')
             ->whereNull('deleted_at')
-            ->where('status', 'active');
+            ->where('status', 'active')
+            ->whereNotIn('role_id', [5, 8]);
 
         if ($scopedUserIds !== null) {
             $usersQuery->whereIn('id', $scopedUserIds);
@@ -78,9 +79,16 @@ class DashboardService
 
         $users = $usersQuery->orderBy('state')->orderBy('zone')->orderBy('user_name')->get();
 
+        $states = $users->pluck('state')
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
         $zones = $users->pluck('zone')->filter()->unique()->sort()->values();
 
         return [
+            'states' => $states,
             'zones' => $zones,
             'users' => $users->map(fn($u) => [
                 'id'    => $u->id,
@@ -153,6 +161,7 @@ class DashboardService
      */
     private function buildTeamOverview(?array $filteredIds, array $filters): array
     {
+        $state  = $filters['state'] ?? null;
         $zone   = $filters['zone']   ?? null;
         $userId = $filters['user_id'] ?? null;
         $start  = $filters['start']  ?? now()->startOfMonth()->toDateString();
@@ -267,6 +276,7 @@ class DashboardService
             )
             ->whereNull('u.deleted_at')
             ->where('u.status', 'active')
+            ->whereNotIn('u.role_id', [5, 8])
             ->when($filteredIds !== null, fn($q) => $q->whereIn('u.id', $filteredIds))
             ->orderBy('u.state')
             ->orderBy('u.zone')
@@ -286,7 +296,20 @@ class DashboardService
             }
             $rows = $this->flattenTwoLevel($byState);
             $mode = 'zone';
-        } else {
+        } 
+        elseif ($state) {
+
+            $byZone = [];
+
+            foreach ($userRows as $u) {
+                $byZone[$u->zone ?? 'N/A'][] = $this->formatUserRow($u);
+            }
+
+            $rows = $this->flattenTwoLevel($byZone);
+            $mode = 'state';
+
+        }
+        else {
             // No filter: group by State → Zone → User
             $byStateZone = [];
             foreach ($userRows as $u) {
@@ -389,23 +412,34 @@ class DashboardService
      */
     private function applyFilters(?array $scopedUserIds, array $filters): ?array
     {
-        $zone   = $filters['zone']   ?? null;
+        $state  = $filters['state'] ?? null;
+        $zone   = $filters['zone'] ?? null;
         $userId = $filters['user_id'] ?? null;
 
-        if (!$zone && !$userId) {
+        if (!$state && !$zone && !$userId) {
             return $scopedUserIds;
         }
 
         $query = DB::table('users')
             ->select('id')
+            ->whereNotIn('role_id', [5, 8])
             ->whereNull('deleted_at');
 
         if ($scopedUserIds !== null) {
             $query->whereIn('id', $scopedUserIds);
         }
+
+        // Filter by selected state
+        if ($state) {
+            $query->where('state', $state);
+        }
+
+        // Filter by selected zone
         if ($zone) {
             $query->where('zone', $zone);
         }
+
+        // Filter by selected user
         if ($userId) {
             $query->where('id', $userId);
         }

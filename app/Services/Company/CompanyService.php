@@ -172,9 +172,9 @@ class CompanyService
     public function companyList()
     {
         try {
-            $filters = request()->post('filter');
+            $filters = request()->post('filter') ?: request()->input('filter', []);
             $cleanFilters = array_filter([
-                'companies.cmp_id' => !empty($filters['id']) ? $filters['id'] : null,
+                'companies.cmp_id' => !empty($filters['cmp_id']) ? $filters['cmp_id'] : (!empty($filters['id']) ? $filters['id'] : null),
                 'companies.company_type' => !empty($filters['company_type']) ? $filters['company_type'] : null,
                 'companies.owner_name' => !empty($filters['customerName']) ? ['like' => $filters['customerName']] : null,
                 'companies.phone' => !empty($filters['phoneNumber']) ? ['like' => $filters['phoneNumber']] : null,
@@ -182,6 +182,9 @@ class CompanyService
                 'companies.state' => !empty($filters['state']) ? ['like' => $filters['state']] : null,
                 'companies.zone' => !empty($filters['zone']) ? $filters['zone'] : null,
                 'companies.status' => !empty($filters['status']) ? $filters['status'] : null,
+                'companies.created_at' => !empty($filters['dateRange']['from']) && !empty($filters['dateRange']['to'])
+                    ? ['between' => [$filters['dateRange']['from'] . ' 00:00:00', $filters['dateRange']['to'] . ' 23:59:59']]
+                    : null,
             ], function ($value) {
                 if ($value === null || $value === '') {
                     return false;
@@ -191,12 +194,52 @@ class CompanyService
                 }
                 return true;
             });
-            $company = (new \App\Services\Global_Service\table())->getTableData([
+            $tableConfig = [
                 'table' => 'companies',
                 'select' => ["companies.*"],
                 'filters' => $cleanFilters
-            ]);
-            ;
+            ];
+
+            // Handle is_prospective filter (supports boolean, 1/0, string '1'/'0', 'true'/'false', 'yes'/'no')
+            $rawProspective = null;
+            if (is_array($filters)) {
+                if (array_key_exists('is_prospective', $filters)) {
+                    $rawProspective = $filters['is_prospective'];
+                } elseif (array_key_exists('isProspective', $filters)) {
+                    $rawProspective = $filters['isProspective'];
+                }
+            }
+            if ($rawProspective === null) {
+                $rawProspective = request()->input('is_prospective') ?? request()->input('isProspective');
+            }
+
+            if ($rawProspective !== null && $rawProspective !== '') {
+                $isProspective = filter_var($rawProspective, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($isProspective === null) {
+                    if ($rawProspective === '1' || $rawProspective === 1 || strtolower(trim((string)$rawProspective)) === 'yes') {
+                        $isProspective = true;
+                    } elseif ($rawProspective === '0' || $rawProspective === 0 || strtolower(trim((string)$rawProspective)) === 'no') {
+                        $isProspective = false;
+                    }
+                }
+
+                if ($isProspective !== null) {
+                    $tableConfig['custom_query'] = function ($query) use ($isProspective) {
+                        if ($isProspective) {
+                            $query->where('companies.is_prospective', 1);
+                        } else {
+                            $query->where(function ($q) {
+                                $q->where('companies.is_prospective', 0)
+                                  ->orWhereNull('companies.is_prospective');
+                            });
+                        }
+                        return $query;
+                    };
+                }
+            }
+
+            $company = (new \App\Services\Global_Service\table())->getTableData($tableConfig);
+
             return [
                 'status' => 'success',
                 'message' => 'Company record fetch successfully.',
@@ -206,7 +249,7 @@ class CompanyService
         } catch (\Exception $e) {
             return [
                 'status' => 'error',
-                'message' => 'Failed to update company.',
+                'message' => 'Failed to fetch companies.',
                 'error' => $e->getMessage()
             ];
         }

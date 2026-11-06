@@ -349,7 +349,7 @@ class UserService
     function visit_list()
     {
         try {
-            $filters = request()->post("filter");
+            $filters = request()->post("filter") ?: request()->input("filter", []);
             $view = request()->get('view') ?? null;
 
             if ($view === 'kpi') {
@@ -362,12 +362,37 @@ class UserService
                 ];
             }
 
+            // Handle is_prospective filter
+            $rawProspective = null;
+            if (is_array($filters)) {
+                if (array_key_exists('is_prospective', $filters)) {
+                    $rawProspective = $filters['is_prospective'];
+                } elseif (array_key_exists('isProspective', $filters)) {
+                    $rawProspective = $filters['isProspective'];
+                }
+            }
+            if ($rawProspective === null) {
+                $rawProspective = request()->input('is_prospective') ?? request()->input('isProspective');
+            }
+
+            $isProspective = null;
+            if ($rawProspective !== null && $rawProspective !== '') {
+                $isProspective = filter_var($rawProspective, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                if ($isProspective === null) {
+                    if ($rawProspective === '1' || $rawProspective === 1 || strtolower(trim((string)$rawProspective)) === 'yes') {
+                        $isProspective = true;
+                    } elseif ($rawProspective === '0' || $rawProspective === 0 || strtolower(trim((string)$rawProspective)) === 'no') {
+                        $isProspective = false;
+                    }
+                }
+            }
+
             $cleanFilters = array_filter([
                 "visit_schedules.id" => $filters["id"] ?? null,
-                "visit_schedules.reference_id" => $filters["source_id"] ?? null,
+                "visit_schedules.reference_id" => $filters["source_id"] ?? $filters["reference_id"] ?? null,
                 "visit_schedules.visit_type" => !empty($filters["visit_type"]) ? trim($filters["visit_type"]) : null,
                 "visit_schedules.visit_mode" => $filters["visit_mode"] ?? null,
-                "visit_schedules.reference_type" => !empty($filters["visit_entries_type"]) ? trim($filters["visit_entries_type"]) : null,
+                "visit_schedules.reference_type" => !empty($filters["visit_entries_type"]) ? trim($filters["visit_entries_type"]) : (!empty($filters["reference_type"]) ? trim($filters["reference_type"]) : null),
                 "visit_schedules.priority" => $filters["priority"] ?? null,
                 "visit_schedules.followup_date_from" =>
                     !empty($filters["dateRange"]["from"])
@@ -422,6 +447,13 @@ class UserService
                     END AS customer_name
                 "),
 
+                    DB::raw("
+                    CASE 
+                        WHEN visit_schedules.reference_type IN ('Dealer', 'Architect', 'Mason') THEN COALESCE(companies.is_prospective, 0)
+                        ELSE NULL
+                    END AS is_prospective
+                "),
+
                     'visit_schedules_status.text_color',
                     'visit_schedules_status.bg_color',
                     'visit_schedules_status.status_name as visit_status',
@@ -467,7 +499,9 @@ class UserService
                         'type' => 'left',
                         'table' => 'companies',
                         'on' => ['companies.id', '=', 'visit_schedules.reference_id'],
-                        'where_raw' => "visit_schedules.reference_type IN ('Dealer','Architect','Mason')"
+                        'where_in' => [
+                            'visit_schedules.reference_type' => ['Dealer', 'Architect', 'Mason']
+                        ]
                     ]
                 ],
 
@@ -494,13 +528,29 @@ class UserService
                     'users.user_name',
                     'users.email',
                     'companies.owner_name',
+                    'companies.is_prospective',
                     'leads.customer_name'
                 ],
-                'custom_query' => function ($query) {
-                    return UserHierarchy::applyUserScope(
+                'custom_query' => function ($query) use ($isProspective) {
+                    $query = UserHierarchy::applyUserScope(
                         $query,
                         'users'
                     );
+
+                    if ($isProspective !== null) {
+                        if ($isProspective) {
+                            $query->whereIn('visit_schedules.reference_type', ['Dealer', 'Architect', 'Mason'])
+                                  ->where('companies.is_prospective', 1);
+                        } else {
+                            $query->whereIn('visit_schedules.reference_type', ['Dealer', 'Architect', 'Mason'])
+                                  ->where(function ($q) {
+                                      $q->where('companies.is_prospective', 0)
+                                        ->orWhereNull('companies.is_prospective');
+                                  });
+                        }
+                    }
+
+                    return $query;
                 },
             ]);
 
