@@ -7,78 +7,125 @@ use Illuminate\Support\Facades\DB;
 class SummaryCardService
 {
     /**
-     * @param array|null $scopedUserIds  Null = all users (super-admin).
-     * @param array      $filters        Optional keys: start, end (date strings).
+     * @param array|null $scopedUserIds
+     * Null = all users (super-admin).
+     * @param array $filters Optional keys: start, end
      */
     public function getCards($scopedUserIds, array $filters = [])
     {
         $start = $filters['start'] ?? now()->startOfMonth()->toDateString();
-        $end   = $filters['end']   ?? now()->endOfMonth()->toDateString();
+        $end   = $filters['end'] ?? now()->endOfMonth()->toDateString();
 
+        // Total Employees
         $totalEmployees = DB::table('users')
             ->whereNull('deleted_at')
             ->where('status', 'active')
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('id', $scopedUserIds))
+            ->when($scopedUserIds !== null, fn($q) =>
+                $q->whereIn('id', $scopedUserIds)
+            )
             ->count();
 
-        $presentToday = DB::table('attendance_sheet')
-            ->whereDate('clockIn', today())
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('usr_id', $scopedUserIds))
-            ->distinct('usr_id')
-            ->count('usr_id');
+        // Total Dealers
+        $totalDealers = DB::table('companies')
+            ->where('company_type', 'Dealer')
+            ->where('status', 'active')
+            ->count();
 
+        // Total Architects
+        $totalArchitects = DB::table('companies')
+            ->where('company_type', 'Architect')
+            ->where('status', 'active')
+            ->count();
+
+        // Total Masons
+        $totalMasons = DB::table('companies')
+            ->where('company_type', 'Mason')
+            ->where('status', 'active')
+            ->count();
+
+
+        // ==========================================
+        // DATE-WISE COUNTS
+        // ==========================================
+
+        // Total Leads
         $totalLeads = DB::table('leads')
             ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('agent_id', $scopedUserIds))
+            ->when($scopedUserIds !== null, fn($q) =>
+                $q->whereIn('agent_id', $scopedUserIds)
+            )
             ->count();
 
-        $newLeadsToday = DB::table('leads')
-            ->whereDate('created_at', today())
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('agent_id', $scopedUserIds))
-            ->count();
 
-        $newVisitsMonth = DB::table('visit_schedules')
+        // Total Visits
+        $totalVisits = DB::table('visit_schedules')
             ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
+            ->where('visit_type', 'Visit')
+            ->when($scopedUserIds !== null, fn($q) =>
+                $q->whereIn('user_id', $scopedUserIds)
+            )
             ->count();
 
-        $newVisitsToday = DB::table('visit_schedules')
-            ->whereDate('created_at', today())
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
-            ->count();
 
-        $dealerOrdersMonth = DB::table('dealer_order')
+        // Total Revisits
+        $totalRevisits = DB::table('visit_schedules')
             ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('created_by', $scopedUserIds))
+            ->where('visit_type', 'Re-Visit')
+            ->when($scopedUserIds !== null, fn($q) =>
+                $q->whereIn('user_id', $scopedUserIds)
+            )
             ->count();
 
-        $newDealerToday = DB::table('dealer_order')
-            ->whereDate('created_at', today())
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('created_by', $scopedUserIds))
-            ->count();
-
-        $leaveApplications = DB::table('usr_leaves')
+        $activities = DB::table('activities')
             ->whereBetween(DB::raw('DATE(created_at)'), [$start, $end])
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
+            ->when($scopedUserIds !== null, fn($q) =>
+                $q->whereIn('created_by', $scopedUserIds)
+            );
+
+        // Milestone
+        $milestone = (clone $activities)
+            ->where('activity_type', 'milestone')
             ->count();
 
-        $newLeaveToday = DB::table('usr_leaves')
-            ->whereDate('created_at', today())
-            ->when($scopedUserIds !== null, fn($q) => $q->whereIn('user_id', $scopedUserIds))
+        // Go Green
+        $goGreen = (clone $activities)
+            ->where('activity_type', 'green_certificate')
+            ->count();
+
+        // Ask the Expert
+        $askTheExpert = (clone $activities)
+            ->where('activity_type', 'expert_camp')
+            ->count();
+
+        // RIM Test
+        $rimTest = (clone $activities)
+            ->where('activity_type', 'rim_test')
+            ->count();
+
+        // Weight Test
+        $weightTest = (clone $activities)
+            ->where('activity_type', 'weight_test')
             ->count();
 
         return [
-            'total_employees'      => $totalEmployees,
-            'present_today'        => $presentToday,
-            'absent_today'         => $totalEmployees - $presentToday,
-            'total_leads'          => $totalLeads,
-            'new_leads_today'      => $newLeadsToday,
-            'scheduled_visits'     => $newVisitsMonth,
-            'new_visits_today'     => $newVisitsToday,
-            'dealer_orders_month'  => $dealerOrdersMonth,
-            'new_dealer_today'     => $newDealerToday,
-            'leave_applications'   => $leaveApplications,
-            'new_leave_today'      => $newLeaveToday,
+
+            // Overall Counts
+            'total_employees'  => $totalEmployees,
+            'total_dealers'    => $totalDealers,
+            'total_architects' => $totalArchitects,
+            'total_masons'     => $totalMasons,
+
+            // Date-wise Counts
+            'total_leads'      => $totalLeads,
+            'total_visits'     => $totalVisits,
+            'total_revisits'   => $totalRevisits,
+
+            // Activities
+            'milestone'        => $milestone,
+            'go_green'         => $goGreen,
+            'ask_the_expert'   => $askTheExpert,
+            'rim_test'         => $rimTest,
+            'weight_test'      => $weightTest,
         ];
     }
 }

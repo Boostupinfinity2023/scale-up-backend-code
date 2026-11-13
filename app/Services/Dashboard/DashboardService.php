@@ -103,21 +103,30 @@ class DashboardService
     // Summary cards (top KPI tiles)
     // ─────────────────────────────────────────────────────────────────────────
 
+   
     private function buildSalesSummaryCards(array $baseSummary): array
     {
-        $employeeCount = (int) ($baseSummary['total_employees'] ?? 0);
-        $leadTotal     = (int) ($baseSummary['total_leads'] ?? 0);
-        $visitTotal    = (int) ($baseSummary['scheduled_visits'] ?? 0);
-
         return [
-            'total_dealers' => max(0, (int) round($employeeCount * 0.62)),
-            'architects'    => max(0, (int) round($employeeCount * 0.22)),
-            'masons'        => max(0, (int) round($employeeCount * 0.38)),
-            'total_leads'   => $leadTotal,
-            'total_visits'  => $visitTotal,
-            'revisits'      => max(0, (int) round($visitTotal * 0.32)),
+            // Overall counts
+            'total_employees'  => (int) ($baseSummary['total_employees'] ?? 0),
+            'total_dealers'    => (int) ($baseSummary['total_dealers'] ?? 0),
+            'architects'       => (int) ($baseSummary['total_architects'] ?? 0),
+            'masons'           => (int) ($baseSummary['total_masons'] ?? 0),
+
+            // Date-wise counts
+            'total_leads'      => (int) ($baseSummary['total_leads'] ?? 0),
+            'total_visits'     => (int) ($baseSummary['total_visits'] ?? 0),
+            'revisits'         => (int) ($baseSummary['total_revisits'] ?? 0),
+
+            // Activities
+            'milestone'        => (int) ($baseSummary['milestone'] ?? 0),
+            'go_green'         => (int) ($baseSummary['go_green'] ?? 0),
+            'ask_the_expert'   => (int) ($baseSummary['ask_the_expert'] ?? 0),
+            'rim_test'         => (int) ($baseSummary['rim_test'] ?? 0),
+            'weight_test'      => (int) ($baseSummary['weight_test'] ?? 0),
         ];
     }
+
 
     private function buildMonthlyPerformance(array $baseSummary): array
     {
