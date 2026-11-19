@@ -120,12 +120,14 @@ class kpi
         $endOfMonth   = Carbon::now()->endOfMonth();
 
         $baseQuery = DB::table('leads')->leftJoin('users as assign_to', 'assign_to.id', '=', 'leads.agent_id');
+        $loginUser = auth()->user();
+        if ($loginUser->role_id != 5) {
 
         $baseQuery = UserHierarchy::applyUserScope(
             $baseQuery,
             'assign_to'
         );
-
+    }
 
         $totalLeads = (clone $baseQuery)
             ->distinct('leads.id')

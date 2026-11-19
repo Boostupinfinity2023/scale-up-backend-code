@@ -224,11 +224,13 @@ class LeadService
                 "),
             ]);
 
-        $query = UserHierarchy::applyUserScope(
-            $query,
-            'u'
-        );
-
+            $loginUser = auth()->user();
+            if ($loginUser->role_id != 5) {
+                $query = UserHierarchy::applyUserScope(
+                    $query,
+                    'u'
+                );
+            }
         // ── Filters ─────────────────────────────────────────────
         if (!empty($filters['leadId'])) {
             $query->where('leads.id', $filters['leadId']);
