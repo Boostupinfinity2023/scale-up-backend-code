@@ -26,8 +26,11 @@ class ActivityService
             if (($data['activity_type'] ?? null) !== 'meeting') {
                 $data['payment_status'] = null;
                 $data['meeting_type'] = null;
-            } elseif (empty($data['payment_status'])) {
-                $data['payment_status'] = 'pending';
+            } else {
+                $data['meeting_type'] = $this->normalizeMeetingType($data['meeting_type'] ?? null);
+                if (empty($data['payment_status'])) {
+                    $data['payment_status'] = 'pending';
+                }
             }
 
             /* ===== customer_role & district: only for specific activity types ===== */
@@ -256,6 +259,23 @@ class ActivityService
         $query = UserHierarchy::applyUserScope($query, 'u');
 
         return $query->select('a.*')->first();
+    }
+
+    private function normalizeMeetingType($meetingType): ?string
+    {
+        $map = [
+            'consumer' => 'Consumer',
+            'contractor' => 'Contractor',
+            'architect' => 'Architects',
+            'architects' => 'Architects',
+            'mason' => 'Mosan',
+            'mosan' => 'Mosan',
+            'other' => 'Other',
+        ];
+
+        $key = strtolower(trim((string) $meetingType));
+
+        return $map[$key] ?? ($meetingType ?: null);
     }
 
     private function forgetActivityCache($id): void

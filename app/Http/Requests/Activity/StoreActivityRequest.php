@@ -19,6 +19,40 @@ class StoreActivityRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $merge = [];
+
+        foreach ([
+            'cost',
+            'billing_amount',
+            'gift_quantity',
+            'bill_paid_by_id',
+            'meeting_date',
+            'meeting_title',
+            'social_link',
+            'description',
+            'customer_name',
+            'phone_number',
+            'address',
+            'city',
+            'state',
+            'pincode',
+            'image',
+        ] as $field) {
+            if ($this->input($field) === '') {
+                $merge[$field] = null;
+            }
+        }
+
+        if (is_string($this->input('meeting_type'))) {
+            $merge['meeting_type'] = trim($this->input('meeting_type'));
+        }
+
+        if ($merge !== []) {
+            $this->merge($merge);
+        }
+    }
 
     public function rules()
     {
