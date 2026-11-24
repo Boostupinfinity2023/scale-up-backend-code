@@ -77,10 +77,15 @@ class Listservices
                 );
 
             // Apply hierarchy scope
-            $query = UserHierarchy::applyUserScope(
-                $query,
-                'users'
-            );
+             $loginUser = auth()->user();
+            if ($loginUser->role_id != 8) {
+                $query = UserHierarchy::applyUserScope(
+                    $query,
+                    'users'
+                );
+            }
+            // Preserve an unfiltered, hierarchy-scoped query for dashboard KPIs.
+            $kpiBaseQuery = clone $query;
 
             // Apply filters
             $filter = $request->filter ?? $request->input('filter', []);
@@ -251,6 +256,31 @@ class Listservices
                 });
             }
 
+            // Delivery status filter
+            if (!empty($filter['delivery_status'])) {
+                $deliveryStatus = trim($filter['delivery_status']);
+
+                if ($deliveryStatus === 'delivered') {
+                    $query->where(function ($q) {
+                        $q->where('dealer_order.delivery_status', 'delivered')
+                            ->orWhere('dealer_order.delivery_status', 'completed');
+                    });
+                } elseif (in_array($deliveryStatus, ['cancelled', 'canceled'], true)) {
+                    $query->where(function ($q) {
+                        $q->where('dealer_order.delivery_status', 'cancelled')
+                            ->orWhere('dealer_order.delivery_status', 'canceled');
+                    });
+                } elseif ($deliveryStatus === 'pending') {
+                    $query->where(function ($q) {
+                        $q->whereNull('dealer_order.delivery_status')
+                            ->orWhere('dealer_order.delivery_status', '')
+                            ->orWhere('dealer_order.delivery_status', 'pending');
+                    });
+                } else {
+                    $query->where('dealer_order.delivery_status', $deliveryStatus);
+                }
+            }
+
             $total = $query->count();
 
             // Pagination and sorting
@@ -266,16 +296,45 @@ class Listservices
             // Calculate total order quantity
             $orders = $this->calculateTotalOrderQuantity($orders);
 
+            // KPI calculations
+            $kpi = [
+                'pending' => 0,
+                'dispatched' => 0,
+                'partially_dispatched' => 0,
+                'delivered' => 0,
+                'cancelled' => 0,
+            ];
+
+            // Separate KPI array for all status cards.
+            $kpi = [
+                'pending' => (clone $kpiBaseQuery)->where(function ($q) {
+                    $q->whereNull('dealer_order.delivery_status')
+                        ->orWhere('dealer_order.delivery_status', '')
+                        ->orWhere('dealer_order.delivery_status', 'pending');
+                })->count(),
+                'dispatched' => (clone $kpiBaseQuery)->where('dealer_order.delivery_status', 'dispatched')->count(),
+                'partially_dispatched' => (clone $kpiBaseQuery)->where('dealer_order.delivery_status', 'partially_dispatched')->count(),
+                'delivered' => (clone $kpiBaseQuery)->where(function ($q) {
+                    $q->where('dealer_order.delivery_status', 'delivered')
+                        ->orWhere('dealer_order.delivery_status', 'completed');
+                })->count(),
+                'cancelled' => (clone $kpiBaseQuery)->where(function ($q) {
+                    $q->where('dealer_order.delivery_status', 'cancelled')
+                        ->orWhere('dealer_order.delivery_status', 'canceled');
+                })->count(),
+            ];
+
             return [
                 'status'  => 'success',
                 'message' => 'Order list',
                 'data'    => $orders,
+                'kpi'     => $kpi,
                 'meta'    => [
                     'total'       => $total,
                     'active_page' => (int) $page,
                     'limit'       => (int) $limit,
                     'pages'       => ceil($total / $limit)
-                ]
+                ],
             ];
 
         } catch (\Throwable $th) {

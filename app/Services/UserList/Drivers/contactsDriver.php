@@ -33,17 +33,22 @@ class contactsDriver implements UserDriverInterface
     {
         return DB::table('companies')
             ->where('status', 'active')
-            ->when($search, fn($q) => $q->where('owner_name', 'like', "%{$search}%"))
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($query) use ($search) {
+                    $query->where('owner_name', 'like', "%{$search}%")
+                        ->orWhere('cmp_id', 'like', "%{$search}%");
+                });
+            })
             ->orderBy('owner_name')
             ->offset(($page - 1) * $limit)
             ->limit($limit)
-            ->get(['id', 'owner_name', 'address', 'company_type','cmp_id'])
+            ->get(['id', 'owner_name', 'address', 'company_type', 'cmp_id'])
             ->map(fn($row) => [
                 'id'          => $row->id,
                 'name'        => $row->owner_name,
                 'type'        => $row->company_type,
                 'address'     => $row->address,
-                'cmp_id'     => $row->cmp_id,
+                'cmp_id'      => $row->cmp_id,
                 'profile_url' => null,
                 'children'    => [],
             ])

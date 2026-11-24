@@ -23,7 +23,8 @@ class OrderController extends Controller
                 $orders['data'],
                 'Order list',
                 200,
-                $orders['meta']
+                $orders['meta'],
+                $orders['kpi'],
             );
         } catch (\Throwable $th) {
             throw $th;
